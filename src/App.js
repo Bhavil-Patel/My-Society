@@ -1,14 +1,19 @@
+import { useState } from 'react';
 import './App.css';
 import Navbar from './Component/Common/Navbar';
 import Strip from './Component/Common/Strip';
 import WhatsAppFloat from './Component/Common/WhatsAppFloat';
 import LandingPage from './Component/intro/LandingPage';
+import Hero from './Component/hero/Hero';
 
 function App() {
+  const [heroScrolled, setHeroScrolled] = useState(false);
+
   return (
     <div id="top" className="App min-h-screen bg-[#021516] text-white">
-      <Navbar />
+      <Navbar forceScrolled={heroScrolled} />
       <main>
+        <Hero onScrollStateChange={setHeroScrolled} />
       </main>
       <WhatsAppFloat />
       <Strip />

@@ -73,14 +73,18 @@ const GLASS_CSS = `
 
 export default function Navbar({
   brandName = "My Society",
+  forceScrolled = false,
   onNavigate,
 }) {
   const [scrolled, setScrolled] = useState(false);
+  const isScrolled = scrolled || forceScrolled;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeId, setActiveId] = useState(null);
-  const [pill, setPill] = useState({ left: 0, width: 0, visible: false });
+  const [hoveredId, setHoveredId] = useState(null);
+  const [pill, setPill] = useState({ left: 0, width: 0, visible: false, instant: false });
 
   const wrapRef = useRef(null);
+  const navListRef = useRef(null);
   const itemRefs = useRef({});
 
   /* Compact on scroll */
@@ -134,21 +138,48 @@ export default function Navbar({
   }, []);
 
   /* Sliding glass indicator */
-  const moveTo = (id) => {
+  const moveTo = (id, instant = false) => {
     const el = itemRefs.current[id];
     if (!el) return;
-    setPill({ left: el.offsetLeft, width: el.offsetWidth, visible: true });
+    setPill({ left: el.offsetLeft, width: el.offsetWidth, visible: true, instant });
   };
 
-  const restorePill = () => {
-    if (activeId) moveTo(activeId);
+  const restorePill = (instant = false) => {
+    const targetId = hoveredId || activeId;
+    if (targetId) moveTo(targetId, instant);
     else setPill((p) => ({ ...p, visible: false }));
   };
 
   useEffect(() => {
-    restorePill();
+    restorePill(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId]);
+  }, [activeId, hoveredId]);
+
+  /* Keep pill locked to active/hovered item during navbar shrink/expand and window resize */
+  useEffect(() => {
+    const listEl = navListRef.current;
+    if (!listEl) return;
+
+    const syncInstant = () => {
+      const targetId = hoveredId || activeId;
+      if (!targetId) return;
+      const el = itemRefs.current[targetId];
+      if (!el) return;
+      setPill({ left: el.offsetLeft, width: el.offsetWidth, visible: true, instant: true });
+    };
+
+    const ro = new ResizeObserver(syncInstant);
+    ro.observe(listEl);
+    Object.values(itemRefs.current).forEach((el) => {
+      if (el) ro.observe(el);
+    });
+    window.addEventListener("resize", syncInstant);
+
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncInstant);
+    };
+  }, [activeId, hoveredId]);
 
   const handleLinkClick = (e, href, id) => {
     setMobileOpen(false);
@@ -210,7 +241,7 @@ export default function Navbar({
       >
         <div
           ref={wrapRef}
-          className={`lg-drop pointer-events-auto w-full max-w-[420px] transition-[width] duration-500 ease-out md:max-w-none ${scrolled
+          className={`lg-drop pointer-events-auto w-full max-w-[420px] transition-[width] duration-500 ease-out md:max-w-none ${isScrolled
             ? "md:w-[min(92vw,860px)]"
             : "md:w-[min(92vw,1040px)]"
             }`}
@@ -218,7 +249,7 @@ export default function Navbar({
           <div className="lg-glass overflow-hidden rounded-[28px] md:rounded-full">
             <nav
               aria-label="Primary Navigation"
-              className="flex h-14 items-center justify-between gap-2 p-1.5 pl-2.5 md:h-[68px] md:gap-6 md:py-2 md:pl-4 md:pr-2.5"
+              className="flex h-14 items-center justify-between gap-2 p-1.5 pl-2.5 md:h-[68px] md:gap-4 lg:gap-6 md:py-2 md:pl-4 md:pr-2.5"
             >
               {/* Brand */}
               <a
@@ -232,7 +263,7 @@ export default function Navbar({
                   className="h-9 w-9 rounded-full object-contain transition-transform duration-500 group-hover:rotate-[8deg] group-hover:scale-105"
                 />
                 <div
-                  className={`overflow-hidden whitespace-nowrap transition-all duration-500 ease-out ${scrolled
+                  className={`overflow-hidden whitespace-nowrap transition-all duration-500 ease-out ${isScrolled
                     ? "max-w-0 opacity-0 md:max-w-0"
                     : "max-w-[160px] opacity-100"
                     }`}
@@ -247,12 +278,16 @@ export default function Navbar({
 
               {/* Desktop links with sliding glass indicator */}
               <ul
-                className="relative hidden items-center md:flex md:flex-1 md:justify-center md:gap-2"
-                onMouseLeave={restorePill}
+                ref={navListRef}
+                className="relative hidden items-center md:flex md:flex-1 md:justify-center md:gap-1 lg:gap-2"
+                onMouseLeave={() => setHoveredId(null)}
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 my-auto h-9 rounded-full bg-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(255,255,255,0.1),0_4px_14px_rgba(0,20,25,0.2)] transition-[left,width,opacity] duration-500 ease-[cubic-bezier(.34,1.4,.5,1)]"
+                  className={`pointer-events-none absolute inset-y-0 my-auto h-9 rounded-full bg-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(255,255,255,0.1),0_4px_14px_rgba(0,20,25,0.2)] ${pill.instant
+                    ? "transition-[opacity] duration-200"
+                    : "transition-[left,width,opacity] duration-500 ease-[cubic-bezier(.34,1.4,.5,1)]"
+                    }`}
                   style={{
                     left: pill.left,
                     width: pill.width,
@@ -267,11 +302,11 @@ export default function Navbar({
                     <a
                       href={item.href}
                       aria-current={activeId === item.id ? "true" : undefined}
-                      onMouseEnter={() => moveTo(item.id)}
-                      onFocus={() => moveTo(item.id)}
-                      onBlur={restorePill}
+                      onMouseEnter={() => setHoveredId(item.id)}
+                      onFocus={() => setHoveredId(item.id)}
+                      onBlur={() => setHoveredId(null)}
                       onClick={(e) => handleLinkClick(e, item.href, item.id)}
-                      className={`lg-text relative block rounded-full px-5 py-2.5 text-[15px] font-medium transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8ff3e4]/70 ${activeId === item.id
+                      className={`lg-text relative block whitespace-nowrap rounded-full px-3.5 py-2.5 text-[15px] font-medium transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8ff3e4]/70 lg:px-5 ${activeId === item.id
                         ? "text-white"
                         : "text-white/80 hover:text-white"
                         }`}

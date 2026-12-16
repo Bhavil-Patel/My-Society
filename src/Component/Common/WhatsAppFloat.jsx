@@ -10,9 +10,9 @@ export default function WhatsAppFloat() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat on WhatsApp about Society Management System"
-      class="fixed bottom-4 right-4 z-50 inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#25d366]">
-      <div class="absolute z-10 top-0 left-0 w-full h-full rounded-full bg-[#25d366] animate-ping"></div>
-      <div class="relative z-20">
+      className="fixed bottom-14 right-4 z-50 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#25d366]">
+      <div className="motion-reduce:animate-none absolute left-0 top-0 z-10 h-full w-full animate-ping rounded-full bg-[#25d366]"></div>
+      <div className="relative z-20">
         <WhatsAppIcon
           size={30}
           color="#FFFFFF"
