@@ -1,23 +1,18 @@
-import logo from './logo.svg';
 import './App.css';
+import Navbar from './Component/Common/Navbar';
+import Strip from './Component/Common/Strip';
+import WhatsAppFloat from './Component/Common/WhatsAppFloat';
+import LandingPage from './Component/intro/LandingPage';
 
 function App() {
   return (
-    <div className="App">
-      <header className="App-header">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
+    <div id="top" className="App min-h-screen bg-[#021516] text-white">
+      <Navbar />
+      <main>
+      </main>
+      <WhatsAppFloat />
+      <Strip />
+      <LandingPage wipeOffsetY={12} wipeAt={2500} />
     </div>
   );
 }
