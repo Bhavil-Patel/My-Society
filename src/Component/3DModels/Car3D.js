@@ -1,7 +1,8 @@
 /**
  * Premium luxury-sedan renderer for HTML5 Canvas.
- * Same API as before: drawCar3D(ctx, { x, y, yaw, scale, wheelSpin, brake, indicator })
- * yaw = 0 is the side profile, yaw ~ 79 deg is the rear view.
+ * drawCar3D(ctx, { x, y, yaw, scale, wheelSpin, brake, indicator, steer, roll, headlights })
+ * yaw = 0 is the side profile, yaw ~ 79 deg is the rear view,
+ * yaw ~ -79 deg is the front view. headlights: 1 boosts the lamp glow.
  */
 
 const PITCH = 0.24;
@@ -238,10 +239,73 @@ function drawWheel(ctx, P, wx, side, spin, size, steer = 0) {
   fillPoly(ctx, ring(WHEEL_R * 0.09, 0.47, 16), "#0d3a40");
 }
 
+// Change these to restyle the driver.
+const DRIVER = { skin: "#c68a62", hair: "#17110e", shirt: "#e9edf2", seat: "#1b2023" };
+const DRIVER_Z = 0.17; // right-hand drive
+
+// Seated driver, clipped to the visible glass so pillars and roof stay solid
+function drawDriver(ctx, P, glass, size, steer, fromBehind) {
+  if (!glass.length) return;
+  const z = DRIVER_Z;
+  const limb = (pts, color, width) => line(ctx, pts.map((p) => P(...p)), color, size * width);
+  const disc = (p, r, color) => {
+    const c = P(...p);
+    ctx.beginPath();
+    ctx.arc(c.sx, c.sy, size * r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+
+  ctx.save();
+  ctx.beginPath();
+  for (const pts of glass) {
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.sx, p.sy) : ctx.moveTo(p.sx, p.sy)));
+    ctx.closePath();
+  }
+  ctx.clip();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  const seat = () => {
+    limb([[-0.09, 0.4, z], [-0.11, 0.51, z]], DRIVER.seat, 0.11);
+    disc([-0.11, 0.567, z], 0.034, DRIVER.seat); // headrest
+  };
+  if (!fromBehind) seat();
+
+  // torso, shoulders, neck
+  limb([[0.0, 0.4, z], [0.015, 0.49, z]], DRIVER.shirt, 0.1);
+  limb([[0.015, 0.495, z - 0.065], [0.015, 0.495, z + 0.065]], DRIVER.shirt, 0.055);
+  limb([[0.02, 0.51, z], [0.025, 0.545, z]], DRIVER.skin, 0.032);
+
+  // head, hair, eyes
+  disc([0.03, 0.575, z], 0.048, DRIVER.skin);
+  disc([0.012, 0.592, z], 0.043, DRIVER.hair);
+  if (fromBehind) disc([0.022, 0.572, z], 0.046, DRIVER.hair);
+  else for (const s of [-1, 1]) disc([0.072, 0.576, z + s * 0.017], 0.006, DRIVER.hair);
+
+  // steering wheel turns with the front wheels
+  const turn = steer * 3;
+  const rim = (a) => [0.23 - Math.sin(a) * 0.02, 0.465 + Math.sin(a) * 0.055, z + Math.cos(a) * 0.065];
+  limb(Array.from({ length: 25 }, (_, i) => rim((i / 24) * Math.PI * 2)), "#05080a", 0.018);
+  limb([rim(turn), rim(turn + Math.PI)], "#05080a", 0.012);
+
+  // arms and hands on the wheel
+  for (const s of [-1, 1]) {
+    const hand = rim(Math.PI / 2 - s * 1.05 + turn);
+    limb([[0.02, 0.492, z + s * 0.075], [0.11, 0.435, z + s * 0.09], hand], DRIVER.shirt, 0.028);
+    disc(hand, 0.016, DRIVER.skin);
+  }
+  if (fromBehind) seat();
+
+  // tint so the driver reads as behind glass
+  for (const pts of glass) fillPoly(ctx, pts, "rgba(90,160,175,0.14)");
+  ctx.restore();
+}
+
 /* ---------- Main ---------- */
 
 export function drawCar3D(ctx, state) {
-  const { x, y, yaw, scale, wheelSpin, brake, indicator, steer = 0, roll = 0 } = state;
+  const { x, y, yaw, scale, wheelSpin, brake, indicator, steer = 0, roll = 0, headlights = 0, driver = true } = state;
   const size = 96 * scale;
   const P = (lx, ly, lz) => projectPoint(lx, ly, lz, yaw, x, y, size, roll);
   const PWheel = (lx, ly, lz) => projectPoint(lx, ly, lz, yaw, x, y, size, 0);
@@ -268,11 +332,13 @@ export function drawCar3D(ctx, state) {
   ctx.restore();
 
   const items = [];
+  const glass = []; // visible window quads, used to clip the driver
   const push = (quad, color, bias = 0) => {
     const n = rotate(normalOf(quad), yaw);
     if (dot(n, VIEW) < -0.04) return; // back face
     const pts = Q(quad);
     const depth = pts.reduce((s, p) => s + p.depth, 0) / pts.length + bias;
+    if (color === glassColor && dot(n, VIEW) > 0.02) glass.push(pts);
     items.push({ depth, draw: () => fillPoly(ctx, pts, color(n), true) });
   };
 
@@ -320,6 +386,10 @@ export function drawCar3D(ctx, state) {
   }
 
   items.sort((a, b) => a.depth - b.depth).forEach((i) => i.draw());
+
+  // no driver in rear views (a slight turn from side profile still shows them)
+  const rearView = dot(rotate([-1, 0, 0], yaw), VIEW) > 0.35;
+  if (driver && !rearView) drawDriver(ctx, P, glass, size, steer, faces([-1, 0, 0]));
 
   // Side details: chrome window line, shoulder crease, handles, mirror
   const along = (from, to, fn) => Array.from({ length: 31 }, (_, i) => fn(from + ((to - from) * i) / 30));
@@ -382,19 +452,66 @@ export function drawCar3D(ctx, state) {
     drawPlate(ctx, P(-1.15, 0.308, -0.165), P(-1.15, 0.308, 0.165), P(-1.15, 0.232, -0.165), "MH 12 AB 4026");
   }
 
-  // Front: chrome grille and slim LED headlamps
+  // Front: hood creases, wipers, grille, LED headlamps, bumper, intakes, plate
   if (faces([1, 0, 0])) {
-    fillPoly(ctx, onEnd(1.165, [[0.27, -0.14], [0.27, 0.14], [0.17, 0.1], [0.17, -0.1]]), "#05090b");
-    for (const gy of [0.19, 0.215, 0.24, 0.265]) {
-      line(ctx, onEnd(1.167, [[gy, -0.11], [gy, 0.11]]), CHROME, 1);
-    }
-    ctx.save();
-    ctx.shadowColor = "#dff6ff";
-    ctx.shadowBlur = 12;
+    const lit = headlights > 0.5;
+    const thin = Math.max(0.8, size * 0.007);
+
+    // hood creases and wipers
     for (const s of [-1, 1]) {
-      line(ctx, onEnd(1.165, [[0.275, s * 0.17], [0.285, s * 0.3]]), "#f4fcff", Math.max(1.5, size * 0.02));
+      const crease = along(0.57, 1.12, (px) => [px, curve(BELT, px) + 0.033, s * curve(WIDTH, px) * (0.52 - (px - 0.57) * 0.25)]);
+      line(ctx, Q(crease), "rgba(190,238,240,0.45)", thin);
     }
-    ctx.restore();
+    for (const [z0, z1] of [[-0.27, -0.03], [0.02, 0.25]]) {
+      line(ctx, Q([[0.515, curve(ROOF, 0.515) + 0.018, z0], [0.45, curve(ROOF, 0.45) + 0.018, z1]]), "#05090b", Math.max(1, size * 0.009));
+    }
+
+    // grille: chrome surround with horizontal slats
+    const grille = onEnd(1.166, [[0.29, -0.14], [0.29, 0.14], [0.235, 0.105], [0.235, -0.105]]);
+    fillPoly(ctx, grille, "#05090b");
+    for (const [gy, half] of [[0.248, 0.108], [0.262, 0.118], [0.276, 0.126]]) {
+      line(ctx, onEnd(1.167, [[gy, -half], [gy, half]]), "rgba(231,220,192,0.75)", thin);
+    }
+    path(ctx, grille);
+    ctx.strokeStyle = CHROME;
+    ctx.lineWidth = Math.max(1, size * 0.012);
+    ctx.stroke();
+
+    // headlamps: dark housing, projector lens, LED eyebrow
+    for (const s of [-1, 1]) {
+      fillPoly(ctx, onEnd(1.166, [[0.282, s * 0.158], [0.286, s * 0.298], [0.248, s * 0.305], [0.252, s * 0.175]]), "#0a1418");
+      fillPoly(ctx, onEnd(1.167, [[0.273, s * 0.205], [0.273, s * 0.235], [0.258, s * 0.235], [0.258, s * 0.205]]), "#cfefff");
+      ctx.save();
+      ctx.shadowColor = "#dff6ff";
+      ctx.shadowBlur = lit ? 26 : 10;
+      line(ctx, onEnd(1.168, [[0.279, s * 0.165], [0.283, s * 0.292], [0.256, s * 0.3]]), "#f4fcff", Math.max(1.5, size * 0.014));
+      ctx.restore();
+    }
+
+    // front indicator (same side as the rear one)
+    if (indicator > 0.5) {
+      ctx.save();
+      ctx.shadowColor = "#fbbf24";
+      ctx.shadowBlur = 14;
+      line(ctx, onEnd(1.169, [[0.249, -0.29], [0.253, -0.185]]), "#fbbf24", Math.max(2, size * 0.018));
+      ctx.restore();
+    }
+
+    // side air intakes with fog lamps
+    for (const s of [-1, 1]) {
+      fillPoly(ctx, onEnd(1.166, [[0.228, s * 0.175], [0.232, s * 0.295], [0.188, s * 0.28], [0.195, s * 0.16]]), "#05090b");
+      ctx.save();
+      ctx.shadowColor = "#fff4d6";
+      ctx.shadowBlur = lit ? 14 : 4;
+      line(ctx, onEnd(1.168, [[0.208, s * 0.225], [0.208, s * 0.265]]), "#fff4d6", Math.max(1.5, size * 0.013));
+      ctx.restore();
+      line(ctx, onEnd(1.168, [[0.19, s * 0.165], [0.184, s * 0.285]]), CHROME, thin);
+    }
+
+    // chrome front splitter
+    line(ctx, onEnd(1.168, [[0.18, -0.15], [0.176, 0], [0.18, 0.15]]), CHROME, Math.max(1, size * 0.01));
+
+    drawPlate(ctx, P(1.17, 0.231, 0.105), P(1.17, 0.231, -0.105), P(1.17, 0.183, 0.105), "MH 12 AB 4026");
   }
 
   // Side view: headlamp and tail-lamp wraps stay visible in profile

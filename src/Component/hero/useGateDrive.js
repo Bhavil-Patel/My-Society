@@ -1,126 +1,519 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { Observer } from "gsap/Observer";
-import { drawCar3D } from "./Car3D";
+import { drawCar3D } from "../3DModels/Car3D";
+import { drawGuard3D } from "../3DModels/Guard3D";
+import { drawSociety3D } from "../3DModels/Society3D";
 import { driveState } from "./driveMotion";
 
 gsap.registerPlugin(Observer);
 
-export function useGateDrive({ rootRef, canvasRef, scanBeamRef, barrierLedRef, onScrollStateChange }) {
-  const onChangeRef = useRef(onScrollStateChange);
-  onChangeRef.current = onScrollStateChange;
+const ZOOM_FOCUS_SVG = { x: 1030, y: 615 };
 
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!ctx) return;
+export function useGateDrive({
+    rootRef,
+    sceneRef,
+    copyRef,
+    canvasRef,
+    previewRef,
+    previewCanvasRef,
+    logCardRef,
+    computerRef,
+    onScrollStateChange,
+}) {
+    const onChangeRef = useRef(onScrollStateChange);
+    onChangeRef.current = onScrollStateChange;
 
-    // Car state in the SVG's 1440x900 coordinates
-    const carState = { ...driveState(reduce ? 1 : 0), indicator: 0 };
+    const [atGate, setAtGate] = useState(false);
+    const [logAdded, setLogAdded] = useState(false);
+    const [previewState, setPreviewState] = useState({
+        active: false,
+        phase: "idle",
+        scanProgress: 0,
+    });
 
-    const renderCanvas = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.round(rect.width * dpr);
-      const h = Math.round(rect.height * dpr);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, rect.width, rect.height);
+    useEffect(() => {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext("2d");
+        if (!ctx) return;
 
-      // Same xMidYMax slice mapping as the SVG
-      const s = Math.max(rect.width / 1440, rect.height / 900);
-      const x = (rect.width - 1440 * s) / 2 + carState.x * s;
-      const y = rect.height - 900 * s + carState.y * s;
+        // Car, 3D guard & 3D society state in the 1440x900 coordinates
+        const carState = { ...driveState(reduce ? 1 : 0), indicator: 0 };
+        const guardState = {
+            x: 1136,
+            y: 612,
+            yaw: Math.PI,
+            scale: 0.92,
+            walkPhase: 0,
+            walkBlend: 1,
+            opacity: 0,
+        };
+        const societyState = {
+            guardInsideOpacity: 1,
+            guardInsideX: 0,
+            scanOpacity: 0,
+            scanScale: 0.35,
+            barrierVerified: false,
+        };
+        const previewAnim = { t: 0 };
 
-      ctx.save();
-      // nose dips under braking (strongest in side view)
-      ctx.translate(x, y);
-      ctx.rotate((carState.dive || 0) * Math.cos(carState.yaw));
-      ctx.translate(-x, -y);
-      drawCar3D(ctx, { ...carState, x, y, scale: carState.scale * s });
-      ctx.restore();
-    };
+        const renderCanvas = () => {
+            const rect = canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = Math.round(rect.width * dpr);
+            const h = Math.round(rect.height * dpr);
+            if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+            }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, rect.width, rect.height);
 
-    renderCanvas();
-    window.addEventListener("resize", renderCanvas);
-    let observer;
+            drawSociety3D(ctx, rect.width, rect.height, societyState);
 
-    const gCtx = gsap.context(() => {
-      const loop = { repeat: -1, yoyo: true, ease: "sine.inOut" };
-      gsap.to(".hero-cloud-1", { x: 75, duration: 32, ...loop });
-      gsap.to(".hero-cloud-2", { x: -65, duration: 38, ...loop });
-      gsap.to(".hero-tree-sway", {
-        rotation: 1.4,
-        transformOrigin: "bottom center",
-        duration: 4,
-        stagger: 0.5,
-        ...loop,
-      });
-      gsap.from(".hero-copy-item", {
-        y: 18,
-        opacity: 0,
-        duration: 0.75,
-        stagger: 0.1,
-        delay: reduce ? 0 : 2.8,
-        ease: "power3.out",
-      });
+            // Same xMidYMax slice mapping as the SVG
+            const s = Math.max(rect.width / 1440, rect.height / 900);
+            const cx = (rect.width - 1440 * s) / 2 + carState.x * s;
+            const cy = rect.height - 900 * s + carState.y * s;
 
-      if (reduce) return;
+            const drawCar = () => {
+                ctx.save();
+                // nose dips under braking (strongest in side view)
+                ctx.translate(cx, cy);
+                ctx.rotate((carState.dive || 0) * Math.cos(carState.yaw));
+                ctx.translate(-cx, -cy);
+                drawCar3D(ctx, { ...carState, x: cx, y: cy, scale: carState.scale * s });
+                ctx.restore();
+            };
 
-      gsap.set(scanBeamRef.current, { opacity: 0, scaleY: 0.4 });
-      gsap.set(barrierLedRef.current, { fill: "#ff7a59" });
+            const drawGuard = () => {
+                if (guardState.opacity <= 0.01) return;
+                const gx = (rect.width - 1440 * s) / 2 + guardState.x * s;
+                const gy = rect.height - 900 * s + guardState.y * s;
+                drawGuard3D(ctx, { ...guardState, x: gx, y: gy, scale: guardState.scale * s });
+            };
 
-      const tl = gsap.timeline({ paused: true, onUpdate: renderCanvas });
-      tl.timeScale(0.25); // lower = slower
+            if (guardState.y <= carState.y) {
+                drawGuard();
+                drawCar();
+            } else {
+                drawCar();
+                drawGuard();
+            }
+        };
 
-      // Drive, turn and stop (speed changes live inside driveState)
-      const drive = { u: 0 };
-      tl.to(drive, {
-        u: 1,
-        duration: 1.15,
-        ease: "none",
-        onUpdate: () => Object.assign(carState, driveState(drive.u)),
-      }, 0);
+        const renderPreviewCanvas = () => {
+            const pCanvas = previewCanvasRef.current;
+            const pCtx = pCanvas?.getContext("2d");
+            if (!pCanvas || !pCtx) return;
+            const rect = pCanvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
 
-      // Plate scan, then verified
-      tl.to(scanBeamRef.current, {
-        opacity: 0.72,
-        scaleY: 1,
-        transformOrigin: "top center",
-        duration: 0.08,
-        ease: "power2.out",
-      }, 1.18)
-        .to(barrierLedRef.current, { fill: "#0fa3a8", duration: 0.06 }, 1.3)
-        .to(scanBeamRef.current, { opacity: 0, duration: 0.06 }, 1.32);
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = Math.round(rect.width * dpr);
+            const h = Math.round(rect.height * dpr);
+            if (pCanvas.width !== w || pCanvas.height !== h) {
+                pCanvas.width = w;
+                pCanvas.height = h;
+            }
+            pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      let started = false;
-      const setStarted = (next) => {
-        if (started === next) return;
-        started = next;
-        onChangeRef.current?.(next);
-        if (next) tl.play();
-        else tl.reverse();
-      };
+            const t = previewAnim.t;
+            const smooth = (a, b, v) => {
+                const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
+                return k * k * (3 - 2 * k);
+            };
 
-      observer = Observer.create({
-        target: window,
-        type: "wheel,touch",
-        wheelSpeed: -1,
-        tolerance: 10,
-        preventDefault: true,
-        onUp: () => setStarted(true),
-        onDown: () => setStarted(false),
-      });
-    }, rootRef);
+            // Phase 1 (0..0.42): show full car (front view facing gate camera); Phase 2 (0.42..0.85): zoom onto front plate
+            const plateZoom = smooth(0.42, 0.78, t);
+            const carApproach = smooth(0, 0.36, t);
+            const baseScale = (rect.width / 360) * (1.28 + 0.16 * carApproach + 2.38 * plateZoom);
+            const carX = rect.width * 0.5;
+            const carY = rect.height * (0.63 - 0.19 * plateZoom);
+            const yaw = -Math.PI / 2;
 
-    return () => {
-      window.removeEventListener("resize", renderCanvas);
-      observer?.kill();
-      gCtx.revert();
-    };
-  }, [rootRef, canvasRef, scanBeamRef, barrierLedRef]);
+            // Draw gate road, STOP line, curbs, and nearby surroundings scaled with the camera zoom
+            const envScale = 1 + 1.45 * plateZoom;
+            pCtx.save();
+            pCtx.translate(carX, carY);
+            pCtx.scale(envScale, envScale);
+            pCtx.translate(-carX, -rect.height * 0.63);
+
+            // Sky / distant backdrop
+            const skyGrad = pCtx.createLinearGradient(0, 0, 0, rect.height * 0.42);
+            skyGrad.addColorStop(0, "#07282c");
+            skyGrad.addColorStop(1, "#0f4247");
+            pCtx.fillStyle = skyGrad;
+            pCtx.fillRect(-rect.width, -rect.height, rect.width * 3, rect.height * 1.42);
+
+            // Compound wall & distant greenery behind gate
+            pCtx.fillStyle = "#123b3c";
+            pCtx.fillRect(-rect.width, rect.height * 0.3, rect.width * 3, rect.height * 0.14);
+            pCtx.fillStyle = "#195e4c";
+            for (const [tx, ty, tr] of [
+                [rect.width * 0.1, rect.height * 0.27, 26],
+                [rect.width * 0.17, rect.height * 0.29, 20],
+                [rect.width * 0.84, rect.height * 0.28, 24],
+                [rect.width * 0.91, rect.height * 0.26, 28],
+            ]) {
+                pCtx.beginPath();
+                pCtx.arc(tx, ty, tr, 0, Math.PI * 2);
+                pCtx.fill();
+            }
+
+            // Grass / sidewalk verge on left & right
+            pCtx.fillStyle = "#16443d";
+            pCtx.fillRect(-rect.width, rect.height * 0.42, rect.width * 3, rect.height * 0.65);
+
+            // Main asphalt driveway + foreground road
+            const roadGrad = pCtx.createLinearGradient(0, rect.height * 0.4, 0, rect.height);
+            roadGrad.addColorStop(0, "#38474b");
+            roadGrad.addColorStop(0.45, "#263236");
+            roadGrad.addColorStop(1, "#182124");
+            pCtx.fillStyle = roadGrad;
+            pCtx.beginPath();
+            pCtx.moveTo(rect.width * 0.22, rect.height * 0.41);
+            pCtx.lineTo(rect.width * 0.78, rect.height * 0.41);
+            pCtx.lineTo(rect.width * 1.15, rect.height * 1.15);
+            pCtx.lineTo(-rect.width * 0.15, rect.height * 1.15);
+            pCtx.closePath();
+            pCtx.fill();
+
+            // Sidewalk curbs flanking driveway
+            pCtx.strokeStyle = "#8aa5a8";
+            pCtx.lineWidth = 4;
+            pCtx.beginPath();
+            pCtx.moveTo(rect.width * 0.22, rect.height * 0.41);
+            pCtx.lineTo(-rect.width * 0.08, rect.height * 1.05);
+            pCtx.moveTo(rect.width * 0.78, rect.height * 0.41);
+            pCtx.lineTo(rect.width * 1.08, rect.height * 1.05);
+            pCtx.stroke();
+
+            // Foreground road markings (dashed yellow center line + white edge)
+            pCtx.strokeStyle = "rgba(253, 230, 138, 0.55)";
+            pCtx.lineWidth = 3;
+            pCtx.setLineDash([18, 14]);
+            pCtx.beginPath();
+            pCtx.moveTo(rect.width * 0.02, rect.height * 0.9);
+            pCtx.lineTo(rect.width * 0.98, rect.height * 0.9);
+            pCtx.stroke();
+            pCtx.setLineDash([]);
+
+            // White STOP line across driveway in front of the car
+            pCtx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+            pCtx.lineWidth = 4;
+            pCtx.beginPath();
+            pCtx.moveTo(rect.width * 0.18, rect.height * 0.77);
+            pCtx.lineTo(rect.width * 0.82, rect.height * 0.77);
+            pCtx.stroke();
+
+            pCtx.fillStyle = "rgba(255, 255, 255, 0.45)";
+            pCtx.font = "700 11px 'Bricolage Grotesque', sans-serif";
+            pCtx.textAlign = "center";
+            pCtx.fillText("STOP", rect.width * 0.5, rect.height * 0.84);
+
+            // Left & right gate pillars framing the driveway
+            for (const px of [rect.width * 0.13, rect.width * 0.83]) {
+                pCtx.fillStyle = "#052a2c";
+                pCtx.fillRect(px, rect.height * 0.18, rect.width * 0.045, rect.height * 0.34);
+                pCtx.fillStyle = "#0fa3a8";
+                pCtx.fillRect(px, rect.height * 0.24, rect.width * 0.045, 3);
+            }
+
+            pCtx.restore();
+
+            drawCar3D(pCtx, {
+                x: carX,
+                y: carY,
+                yaw,
+                scale: baseScale,
+                wheelSpin: 0,
+                brake: 0,
+                headlights: 1,
+                driver: true,
+                indicator: 0,
+                steer: 0,
+                roll: 0,
+            });
+
+            // Vehicle detection box during car phase
+            if (t > 0.08 && t < 0.52) {
+                const boxAlpha = Math.min(1, (t - 0.08) * 6) * (1 - smooth(0.4, 0.52, t));
+                pCtx.save();
+                pCtx.strokeStyle = `rgba(143, 243, 228, ${0.75 * boxAlpha})`;
+                pCtx.lineWidth = 1.5;
+                pCtx.setLineDash([6, 4]);
+                pCtx.strokeRect(rect.width * 0.22, rect.height * 0.2, rect.width * 0.56, rect.height * 0.62);
+                pCtx.restore();
+            }
+
+            // Plate recognition target reticle once zoomed onto front plate
+            if (t >= 0.55) {
+                const lockAlpha = smooth(0.55, 0.68, t);
+                const verified = t >= 0.85;
+                const pw = rect.width * 0.42;
+                const ph = rect.height * 0.18;
+                const px = (rect.width - pw) / 2;
+                const py = rect.height * 0.49;
+                pCtx.save();
+                pCtx.strokeStyle = verified
+                    ? `rgba(15, 163, 168, ${lockAlpha})`
+                    : `rgba(143, 243, 228, ${0.9 * lockAlpha})`;
+                pCtx.lineWidth = 2;
+                pCtx.strokeRect(px, py, pw, ph);
+                pCtx.restore();
+            }
+        };
+
+        const getCameraZoomTransform = () => {
+            const root = rootRef.current;
+            if (!root) return { scale: 2.05, x: 0, y: 0 };
+            const rect = root.getBoundingClientRect();
+            const s = Math.max(rect.width / 1440, rect.height / 900);
+            const focusX = (rect.width - 1440 * s) / 2 + ZOOM_FOCUS_SVG.x * s;
+            const focusY = rect.height - 900 * s + ZOOM_FOCUS_SVG.y * s;
+
+            const isMobile = rect.width < 640;
+            const zoom = isMobile ? 1.85 : 2.05;
+            const targetX = isMobile ? rect.width * 0.5 : rect.width * 0.48;
+            const targetY = isMobile ? rect.height * 0.38 : rect.height * 0.54;
+
+            const rawX = targetX - focusX * zoom;
+            const rawY = targetY - focusY * zoom;
+            const x = Math.min(0, Math.max(rect.width - rect.width * zoom, rawX));
+            const y = Math.min(0, Math.max(rect.height - rect.height * zoom, rawY));
+            return { scale: zoom, x, y };
+        };
+
+        renderCanvas();
+        window.addEventListener("resize", renderCanvas);
+        let observer;
+
+        const gCtx = gsap.context(() => {
+            const loop = { repeat: -1, yoyo: true, ease: "sine.inOut" };
+            gsap.to(".hero-cloud-1", { x: 75, duration: 32, ...loop });
+            gsap.to(".hero-cloud-2", { x: -65, duration: 38, ...loop });
+            gsap.from(".hero-copy-item", {
+                y: 18,
+                opacity: 0,
+                duration: 0.75,
+                stagger: 0.1,
+                delay: reduce ? 0 : 2.8,
+                ease: "power3.out",
+            });
+
+            if (reduce) return;
+
+            gsap.set(sceneRef.current, { transformOrigin: "0 0", scale: 1, x: 0, y: 0 });
+            gsap.set(previewRef.current, { opacity: 0, y: 20, scale: 0.94 });
+            gsap.set(logCardRef.current, { opacity: 0, x: -24, scale: 0.96 });
+            gsap.set(computerRef.current, { opacity: 0, y: 24, scale: 0.92 });
+
+            let stage = 0; // 0 = initial, 1 = driving/at gate, 2 = camera zoom + ANPR preview
+            let carReachedGate = false;
+            let lastPhase = "idle";
+            let lastLogAdded = false;
+            let scrollUpCooldownUntil = 0;
+
+            const syncPreviewUI = (t) => {
+                const phase = t < 0.02 ? "idle" : t < 0.45 ? "car" : t < 0.85 ? "plate" : "verified";
+                const scanProgress = phase === "plate" ? Math.min(1, (t - 0.45) / 0.4) : phase === "verified" ? 1 : 0;
+                if (phase !== lastPhase || phase === "plate") {
+                    lastPhase = phase;
+                    setPreviewState({ active: t > 0.02, phase, scanProgress });
+                }
+            };
+
+            // Stage 1: Drive to gate and stop
+            const drive = { u: 0 };
+            const driveTl = gsap.timeline({
+                paused: true,
+                onUpdate: () => {
+                    Object.assign(carState, driveState(drive.u));
+                    renderCanvas();
+                    const reached = drive.u >= 0.999;
+                    if (reached !== carReachedGate) {
+                        carReachedGate = reached;
+                        setAtGate(reached);
+                    }
+                },
+                onComplete: () => {
+                    carReachedGate = true;
+                    setAtGate(true);
+                },
+            });
+            driveTl.to(drive, { u: 1, duration: 4.6, ease: "none" });
+
+            // Stage 2: Zoom on camera, show preview (car -> plate recognition), verify, then show computer screen with log added
+            const computerLogAnim = { t: 0 };
+            const zoomTl = gsap.timeline({
+                paused: true,
+                onReverseComplete: () => {
+                    previewAnim.t = 0;
+                    computerLogAnim.t = 0;
+                    societyState.barrierVerified = false;
+                    lastPhase = "idle";
+                    lastLogAdded = false;
+                    setLogAdded(false);
+                    scrollUpCooldownUntil = performance.now() + 350;
+                    setPreviewState({ active: false, phase: "idle", scanProgress: 0 });
+                    renderCanvas();
+                    if (carReachedGate) setAtGate(true);
+                },
+            });
+
+            zoomTl
+                .to(
+                    sceneRef.current,
+                    {
+                        scale: () => getCameraZoomTransform().scale,
+                        x: () => getCameraZoomTransform().x,
+                        y: () => getCameraZoomTransform().y,
+                        duration: 1.0,
+                        ease: "power2.inOut",
+                    },
+                    0
+                )
+                .to(copyRef.current, { opacity: 0, y: -18, duration: 0.5, ease: "power2.out" }, 0)
+                .to(
+                    societyState,
+                    { scanOpacity: 0.72, scanScale: 1, duration: 0.45, ease: "power2.out", onUpdate: renderCanvas },
+                    0.35
+                )
+                .to(
+                    previewRef.current,
+                    { opacity: 1, y: 0, scale: 1, duration: 0.55, ease: "power3.out" },
+                    0.4
+                )
+                .to(
+                    logCardRef.current,
+                    { opacity: 1, x: 0, scale: 1, duration: 0.55, ease: "power3.out" },
+                    0.45
+                )
+                .to(
+                    previewAnim,
+                    {
+                        t: 1,
+                        duration: 2.8,
+                        ease: "none",
+                        onUpdate: () => {
+                            renderPreviewCanvas();
+                            syncPreviewUI(previewAnim.t);
+                        },
+                    },
+                    0.55
+                )
+                .to(
+                    societyState,
+                    { guardInsideX: -12, guardInsideOpacity: 0, duration: 0.35, ease: "power2.in", onUpdate: renderCanvas },
+                    0.9
+                )
+                .to(
+                    guardState,
+                    { opacity: 1, duration: 0.25, ease: "power2.out", onUpdate: renderCanvas },
+                    1.05
+                )
+                .to(
+                    guardState,
+                    {
+                        x: 1084,
+                        y: 616,
+                        yaw: Math.PI * 0.86,
+                        walkPhase: Math.PI * 4,
+                        duration: 2.2,
+                        ease: "power1.inOut",
+                        onUpdate: renderCanvas,
+                    },
+                    1.1
+                )
+                .to(
+                    guardState,
+                    { walkBlend: 0, duration: 0.32, ease: "power2.out", onUpdate: renderCanvas },
+                    2.98
+                )
+                .call(
+                    () => {
+                        societyState.barrierVerified = zoomTl.reversed() ? false : true;
+                        renderCanvas();
+                    },
+                    null,
+                    2.95
+                )
+                .to(societyState, { scanOpacity: 0, duration: 0.3, onUpdate: renderCanvas }, 3.05)
+                .to(
+                    [previewRef.current, logCardRef.current],
+                    { opacity: 0, scale: 0.94, duration: 0.45, ease: "power2.in" },
+                    3.5
+                )
+                .to(
+                    computerRef.current,
+                    { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out" },
+                    3.75
+                )
+                .to(
+                    computerLogAnim,
+                    {
+                        t: 1,
+                        duration: 0.6,
+                        ease: "none",
+                        onUpdate: () => {
+                            const added = computerLogAnim.t >= 0.35;
+                            if (added !== lastLogAdded) {
+                                lastLogAdded = added;
+                                setLogAdded(added);
+                            }
+                        },
+                    },
+                    4.1
+                );
+
+            const handleScrollDown = () => {
+                if (stage === 0) {
+                    stage = 1;
+                    onChangeRef.current?.(true);
+                    driveTl.play();
+                } else if (stage === 1 && carReachedGate && !zoomTl.isActive()) {
+                    stage = 2;
+                    setAtGate(false);
+                    zoomTl.timeScale(1).invalidate().play();
+                }
+            };
+
+            const handleScrollUp = () => {
+                if (stage === 2) {
+                    stage = 1;
+                    scrollUpCooldownUntil = performance.now() + 500;
+                    zoomTl.timeScale(1.8).reverse();
+                } else if (stage === 1) {
+                    // Do not reverse the car while camera zoom is still closing or within inertia cooldown
+                    if (zoomTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
+                    stage = 0;
+                    carReachedGate = false;
+                    setAtGate(false);
+                    onChangeRef.current?.(false);
+                    driveTl.reverse();
+                }
+            };
+
+            observer = Observer.create({
+                target: window,
+                type: "wheel,touch",
+                wheelSpeed: -1,
+                tolerance: 10,
+                preventDefault: true,
+                onUp: handleScrollDown,
+                onDown: handleScrollUp,
+            });
+        }, rootRef);
+
+        return () => {
+            window.removeEventListener("resize", renderCanvas);
+            observer?.kill();
+            gCtx.revert();
+        };
+    }, [rootRef, sceneRef, copyRef, canvasRef, previewRef, previewCanvasRef, logCardRef, computerRef]);
+
+    return { atGate, previewState, logAdded };
 }

@@ -1,0 +1,134 @@
+import { forwardRef } from "react";
+
+const PLATE_TEXT = "MH 12 AB 4026";
+
+export const CameraPreview = forwardRef(function CameraPreview(
+  { canvasRef, phase = "idle", scanProgress = 0 },
+  ref
+) {
+  const isPlatePhase = phase === "plate" || phase === "verified";
+  const isVerified = phase === "verified";
+
+  // Reveal plate characters progressively during plate recognition
+  const revealRatio = isVerified ? 1 : phase === "plate" ? Math.min(1, scanProgress * 1.35) : 0;
+  const visibleChars = Math.floor(PLATE_TEXT.length * revealRatio);
+  const recognizedText =
+    revealRatio >= 1
+      ? PLATE_TEXT
+      : PLATE_TEXT.slice(0, visibleChars) +
+        (visibleChars < PLATE_TEXT.length ? "_" : "");
+
+  return (
+    <div
+      ref={ref}
+      className="pointer-events-none fixed right-4 bottom-5 z-20 w-[min(92vw,390px)] opacity-0 sm:right-8 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 lg:right-14"
+      aria-live="polite"
+    >
+      <div className="overflow-hidden rounded-2xl border border-[#0fa3a8]/45 bg-[#021516]/90 p-3.5 text-white shadow-[0_24px_60px_rgba(2,21,22,0.55)] backdrop-blur-xl">
+        {/* Camera header */}
+        <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold tracking-wider text-[#8ff3e4]/90">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isVerified
+                  ? "bg-[#0fa3a8] shadow-[0_0_10px_#0fa3a8]"
+                  : "animate-pulse bg-[#ff7a59] shadow-[0_0_10px_#ff7a59]"
+              }`}
+            />
+            <span>CAM-01 • GATE ANPR</span>
+          </div>
+          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/80">
+            LIVE • 60FPS
+          </span>
+        </div>
+
+        {/* Live camera feed */}
+        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[#041d20]">
+          <canvas ref={canvasRef} className="h-full w-full" />
+
+          {/* Subtle CCTV scanlines */}
+          <div
+            className="pointer-events-none absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(143,243,228,0.12) 2px, rgba(143,243,228,0.12) 4px)",
+            }}
+          />
+
+          {/* Corner viewfinder brackets */}
+          <div className="pointer-events-none absolute inset-2.5">
+            <span className="absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-[#8ff3e4]/70" />
+            <span className="absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-[#8ff3e4]/70" />
+            <span className="absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-[#8ff3e4]/70" />
+            <span className="absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-[#8ff3e4]/70" />
+          </div>
+
+          {/* OCR scan sweep line during plate recognition */}
+          {phase === "plate" && (
+            <div
+              className="pointer-events-none absolute inset-x-4 h-0.5 bg-gradient-to-r from-transparent via-[#8ff3e4] to-transparent shadow-[0_0_12px_#8ff3e4]"
+              style={{ top: `${22 + scanProgress * 56}%` }}
+            />
+          )}
+
+          {/* Top-left feed status pill */}
+          <div className="absolute top-3 left-3 flex items-center gap-1.5 rounded-md bg-[#021516]/80 px-2 py-1 text-[10px] font-semibold tracking-wide text-[#8ff3e4] backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#8ff3e4]" />
+            {phase === "car" && "VEHICLE IN LANE"}
+            {phase === "plate" && "READING NUMBER PLATE..."}
+            {phase === "verified" && "PLATE RECOGNIZED"}
+            {phase === "idle" && "STANDBY"}
+          </div>
+        </div>
+
+        {/* ANPR Recognition Readout */}
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#052a2c]/70 px-3 py-2.5">
+          <div className="flex items-center gap-2.5">
+            {/* Mini IND plate badge */}
+            <div
+              className={`flex h-8 min-w-[136px] items-center overflow-hidden rounded border transition-all duration-300 ${
+                isVerified
+                  ? "border-[#8ff3e4] bg-white shadow-[0_0_16px_rgba(143,243,228,0.35)]"
+                  : isPlatePhase
+                  ? "border-[#0fa3a8] bg-white/95"
+                  : "border-white/20 bg-white/10"
+              }`}
+            >
+              <div className="flex h-full w-4 flex-col items-center justify-center bg-[#1d4ed8] text-[6px] font-bold leading-none text-white">
+                <span>IN</span>
+              </div>
+              <div
+                className={`flex-1 px-2 text-center font-mono text-xs font-extrabold tracking-wider ${
+                  isPlatePhase ? "text-[#0f172a]" : "text-white/50"
+                }`}
+              >
+                {isPlatePhase ? recognizedText : "•• •• •• ••••"}
+              </div>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <div
+              className={`text-[10px] font-bold tracking-wider uppercase ${
+                isVerified
+                  ? "text-[#8ff3e4]"
+                  : isPlatePhase
+                  ? "text-[#fbbf24]"
+                  : "text-white/60"
+              }`}
+            >
+              {isVerified
+                ? "VERIFIED ✓"
+                : isPlatePhase
+                ? "OCR SCAN"
+                : "DETECTING"}
+            </div>
+            <div className="text-[10px] text-white/65">
+              {isVerified ? "Resident • Gate Open" : isPlatePhase ? "99.4% Match" : "Awaiting lock"}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
