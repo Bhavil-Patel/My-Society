@@ -21,12 +21,12 @@ export const CameraPreview = forwardRef(function CameraPreview(
   return (
     <div
       ref={ref}
-      className="pointer-events-none fixed right-4 bottom-5 z-20 w-[min(92vw,390px)] opacity-0 sm:right-8 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 lg:right-14"
+      className="pointer-events-none fixed inset-x-3 bottom-3 z-20 mx-auto w-[min(94vw,380px)] opacity-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:mx-0 sm:w-[min(46vw,350px)] lg:inset-y-0 lg:right-6 lg:my-auto lg:h-fit lg:w-[min(32vw,390px)] xl:right-14"
       aria-live="polite"
     >
-      <div className="overflow-hidden rounded-2xl border border-[#0fa3a8]/45 bg-[#021516]/90 p-3.5 text-white shadow-[0_24px_60px_rgba(2,21,22,0.55)] backdrop-blur-xl">
+      <div className="overflow-hidden rounded-2xl border border-[#0fa3a8]/45 bg-[#021516]/90 p-2.5 text-white shadow-[0_24px_60px_rgba(2,21,22,0.55)] backdrop-blur-xl sm:p-3.5">
         {/* Camera header */}
-        <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold tracking-wider text-[#8ff3e4]/90">
+        <div className="mb-2 flex items-center justify-between text-[10px] font-semibold tracking-wider text-[#8ff3e4]/90 sm:mb-2.5 sm:text-[11px]">
           <div className="flex items-center gap-2">
             <span
               className={`h-2 w-2 rounded-full ${
@@ -43,7 +43,7 @@ export const CameraPreview = forwardRef(function CameraPreview(
         </div>
 
         {/* Live camera feed */}
-        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[#041d20]">
+        <div className="relative aspect-[16/8.5] w-full overflow-hidden rounded-xl border border-white/10 bg-[#041d20] sm:aspect-[16/10]">
           <canvas ref={canvasRef} className="h-full w-full" />
 
           {/* Subtle CCTV scanlines */}
@@ -82,7 +82,7 @@ export const CameraPreview = forwardRef(function CameraPreview(
         </div>
 
         {/* ANPR Recognition Readout */}
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#052a2c]/70 px-3 py-2.5">
+        <div className="mt-2 flex items-center justify-between gap-2.5 rounded-xl border border-white/10 bg-[#052a2c]/70 px-2.5 py-2 sm:mt-3 sm:gap-3 sm:px-3 sm:py-2.5">
           <div className="flex items-center gap-2.5">
             {/* Mini IND plate badge */}
             <div

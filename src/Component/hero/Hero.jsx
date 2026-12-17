@@ -48,12 +48,12 @@ export default function Hero({ onScrollStateChange }) {
     <section
       id="scene-gate"
       ref={rootRef}
-      className="relative h-screen min-h-[640px] w-full overflow-hidden bg-[#d7f1f4] font-['Bricolage_Grotesque',system-ui,sans-serif]"
+      className="relative h-screen supports-[height:100dvh]:h-dvh min-h-[540px] w-full overflow-hidden bg-[#d7f1f4] font-['Bricolage_Grotesque',system-ui,sans-serif]"
     >
-      <div ref={sceneRef} className="absolute inset-0 h-full w-full will-change-transform">
+      <div ref={sceneRef} className="absolute top-0 left-0 will-change-transform">
         <svg
           viewBox="0 0 1440 900"
-          preserveAspectRatio="xMidYMax slice"
+          preserveAspectRatio="none"
           className="absolute inset-0 h-full w-full select-none"
           role="img"
           aria-label="Daytime 3D view of My Society residential complex with a car turning into the gate and stopping at the barricade"
@@ -78,19 +78,19 @@ export default function Hero({ onScrollStateChange }) {
         <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-[5] h-full w-full" />
       </div>
 
-      <div className="relative z-10 flex h-full w-full items-start px-5 pt-24 sm:px-10 sm:pt-28 lg:px-14">
+      <div className="relative z-10 flex h-full w-full items-start px-4 pt-20 sm:px-8 sm:pt-24 lg:px-14 lg:pt-28">
         <div
           ref={copyRef}
-          className="max-w-lg rounded-3xl border border-white/80 bg-white/75 p-6 shadow-[0_20px_50px_rgba(2,21,22,0.09)] backdrop-blur-md sm:p-7"
+          className="max-w-[min(92vw,32rem)] rounded-2xl border border-white/80 bg-white/75 p-4 shadow-[0_20px_50px_rgba(2,21,22,0.09)] backdrop-blur-md sm:rounded-3xl sm:p-6 lg:p-7"
         >
-          <div className="hero-copy-item inline-flex items-center gap-2 rounded-full border border-[#0b4a4d]/15 bg-[#e6fbf8] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-[#052a2c]">
+          <div className="hero-copy-item inline-flex items-center gap-2 rounded-full border border-[#0b4a4d]/15 bg-[#e6fbf8] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#052a2c] sm:px-3.5 sm:py-1.5 sm:text-xs">
             <span className="h-2 w-2 rounded-full bg-[#0fa3a8]" />
             SMART GATE &amp; SOCIETY LIVING
           </div>
-          <h1 className="hero-copy-item mt-3.5 text-3xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[#021516] sm:text-5xl">
+          <h1 className="hero-copy-item mt-2.5 text-2xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[#021516] sm:mt-3.5 sm:text-4xl lg:text-5xl">
             Seamless entry for <span className="text-[#0b4a4d]">every resident</span>.
           </h1>
-          <p className="hero-copy-item mt-3 text-sm leading-relaxed text-[#052a2c]/90 sm:text-base">
+          <p className="hero-copy-item mt-2 text-xs leading-relaxed text-[#052a2c]/90 sm:mt-3 sm:text-sm lg:text-base">
             From roadside arrival to smart barricade verification—
             <span className="rounded-md bg-[#e6fbf8] px-1.5 py-0.5 font-bold text-[#0b4a4d]">
               each &amp; every vehicle is automatically logged
@@ -101,10 +101,10 @@ export default function Hero({ onScrollStateChange }) {
       </div>
 
       {atGate && !previewState.active && (
-        <div className="pointer-events-none fixed bottom-6 left-1/2 z-20 -translate-x-1/2">
-          <div className="flex items-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-4 py-2 text-xs font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-[#8ff3e4]" />
-            Car stopped at gate • Scroll again for ANPR camera preview
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-6">
+          <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
+            <span>Car stopped at gate • Scroll again for ANPR camera preview</span>
           </div>
         </div>
       )}

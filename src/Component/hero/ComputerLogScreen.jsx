@@ -86,10 +86,10 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
   return (
     <div
       ref={ref}
-      className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center px-3 opacity-0 sm:px-6"
+      className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center px-3 pt-14 opacity-0 sm:px-6 sm:pt-0"
       aria-live="polite"
     >
-      <div className="w-full max-w-[820px]">
+      <div className="max-h-[calc(100dvh-5rem)] w-full max-w-[820px] overflow-y-auto sm:max-h-none sm:overflow-visible">
         {/* Computer Monitor Bezel */}
         <div className="overflow-hidden rounded-2xl border-[6px] border-[#0b2528] bg-[#f4fbfa] shadow-[0_32px_90px_rgba(2,21,22,0.75)] ring-1 ring-[#8ff3e4]/35">
           {/* App Layout: Left Mint Sidebar + Main Content */}

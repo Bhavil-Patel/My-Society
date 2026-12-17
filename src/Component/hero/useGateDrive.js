@@ -8,7 +8,7 @@ import { driveState } from "./driveMotion";
 
 gsap.registerPlugin(Observer);
 
-const ZOOM_FOCUS_SVG = { x: 1030, y: 615 };
+const CAMERA_DETECTION_FOCUS = { x: 1075, y: 572 };
 
 export function useGateDrive({
     rootRef,
@@ -58,25 +58,44 @@ export function useGateDrive({
         };
         const previewAnim = { t: 0 };
 
+        const getWorldMetrics = () => {
+            const root = rootRef.current;
+            const vw = root?.clientWidth || window.innerWidth;
+            const vh = root?.clientHeight || window.innerHeight;
+            const s = Math.max(vw / 1440, vh / 900);
+            const worldW = Math.ceil(1440 * s);
+            const worldH = Math.ceil(900 * s);
+            return { vw, vh, s, worldW, worldH };
+        };
+
+        const syncSceneSize = () => {
+            const scene = sceneRef.current;
+            if (!scene) return;
+            const { worldW, worldH } = getWorldMetrics();
+            scene.style.width = `${worldW}px`;
+            scene.style.height = `${worldH}px`;
+        };
+
         const renderCanvas = () => {
-            const rect = canvas.getBoundingClientRect();
-            if (!rect.width || !rect.height) return;
+            const wCss = canvas.clientWidth;
+            const hCss = canvas.clientHeight;
+            if (!wCss || !hCss) return;
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            const w = Math.round(rect.width * dpr);
-            const h = Math.round(rect.height * dpr);
+            const w = Math.round(wCss * dpr);
+            const h = Math.round(hCss * dpr);
             if (canvas.width !== w || canvas.height !== h) {
                 canvas.width = w;
                 canvas.height = h;
             }
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, rect.width, rect.height);
+            ctx.clearRect(0, 0, wCss, hCss);
 
-            drawSociety3D(ctx, rect.width, rect.height, societyState);
+            drawSociety3D(ctx, wCss, hCss, societyState);
 
             // Same xMidYMax slice mapping as the SVG
-            const s = Math.max(rect.width / 1440, rect.height / 900);
-            const cx = (rect.width - 1440 * s) / 2 + carState.x * s;
-            const cy = rect.height - 900 * s + carState.y * s;
+            const s = Math.max(wCss / 1440, hCss / 900);
+            const cx = (wCss - 1440 * s) / 2 + carState.x * s;
+            const cy = hCss - 900 * s + carState.y * s;
 
             const drawCar = () => {
                 ctx.save();
@@ -90,8 +109,8 @@ export function useGateDrive({
 
             const drawGuard = () => {
                 if (guardState.opacity <= 0.01) return;
-                const gx = (rect.width - 1440 * s) / 2 + guardState.x * s;
-                const gy = rect.height - 900 * s + guardState.y * s;
+                const gx = (wCss - 1440 * s) / 2 + guardState.x * s;
+                const gy = hCss - 900 * s + guardState.y * s;
                 drawGuard3D(ctx, { ...guardState, x: gx, y: gy, scale: guardState.scale * s });
             };
 
@@ -267,28 +286,57 @@ export function useGateDrive({
             }
         };
 
-        const getCameraZoomTransform = () => {
-            const root = rootRef.current;
-            if (!root) return { scale: 2.05, x: 0, y: 0 };
-            const rect = root.getBoundingClientRect();
-            const s = Math.max(rect.width / 1440, rect.height / 900);
-            const focusX = (rect.width - 1440 * s) / 2 + ZOOM_FOCUS_SVG.x * s;
-            const focusY = rect.height - 900 * s + ZOOM_FOCUS_SVG.y * s;
-
-            const isMobile = rect.width < 640;
-            const zoom = isMobile ? 1.85 : 2.05;
-            const targetX = isMobile ? rect.width * 0.5 : rect.width * 0.48;
-            const targetY = isMobile ? rect.height * 0.38 : rect.height * 0.54;
-
-            const rawX = targetX - focusX * zoom;
-            const rawY = targetY - focusY * zoom;
-            const x = Math.min(0, Math.max(rect.width - rect.width * zoom, rawX));
-            const y = Math.min(0, Math.max(rect.height - rect.height * zoom, rawY));
+        const getFocusTransform = (worldX, worldY, zoom, targetXRatio, targetYRatio) => {
+            const { vw, vh, s, worldW, worldH } = getWorldMetrics();
+            const rawX = vw * targetXRatio - worldX * s * zoom;
+            const rawY = vh * targetYRatio - worldY * s * zoom;
+            const x = Math.min(0, Math.max(vw - worldW * zoom, rawX));
+            const y = Math.min(0, Math.max(vh - worldH * zoom, rawY));
             return { scale: zoom, x, y };
         };
 
+        const getCarFocusTransform = (car) => {
+            const { vw } = getWorldMetrics();
+            const isMobile = vw < 640;
+            const isTablet = vw >= 640 && vw < 1024;
+            const zoom = isMobile ? 1.32 : isTablet ? 1.25 : 1.26;
+            const targetXRatio = isMobile ? 0.5 : isTablet ? 0.52 : 0.56;
+            const targetYRatio = isMobile ? 0.72 : isTablet ? 0.7 : 0.68;
+            return getFocusTransform(Math.max(220, car.x), car.y - 20, zoom, targetXRatio, targetYRatio);
+        };
+
+        const getCameraZoomTransform = () => {
+            const { vw } = getWorldMetrics();
+            const isMobile = vw < 640;
+            const isTablet = vw >= 640 && vw < 1024;
+            const zoom = isMobile ? 1.75 : isTablet ? 1.85 : 2.15;
+            const targetXRatio = 0.5;
+            const targetYRatio = isMobile ? 0.43 : isTablet ? 0.36 : 0.52;
+            return getFocusTransform(
+                CAMERA_DETECTION_FOCUS.x,
+                CAMERA_DETECTION_FOCUS.y,
+                zoom,
+                targetXRatio,
+                targetYRatio
+            );
+        };
+
+        let activeStage = 0;
+        const syncAll = () => {
+            syncSceneSize();
+            renderCanvas();
+            if (sceneRef.current) {
+                gsap.set(
+                    sceneRef.current,
+                    activeStage === 2 ? getCameraZoomTransform() : getCarFocusTransform(carState)
+                );
+            }
+            if (previewAnim.t > 0) renderPreviewCanvas();
+        };
+
+        syncSceneSize();
         renderCanvas();
-        window.addEventListener("resize", renderCanvas);
+        window.addEventListener("resize", syncAll);
         let observer;
 
         const gCtx = gsap.context(() => {
@@ -304,9 +352,9 @@ export function useGateDrive({
                 ease: "power3.out",
             });
 
+            gsap.set(sceneRef.current, { transformOrigin: "0 0", ...getCarFocusTransform(carState) });
             if (reduce) return;
 
-            gsap.set(sceneRef.current, { transformOrigin: "0 0", scale: 1, x: 0, y: 0 });
             gsap.set(previewRef.current, { opacity: 0, y: 20, scale: 0.94 });
             gsap.set(logCardRef.current, { opacity: 0, x: -24, scale: 0.96 });
             gsap.set(computerRef.current, { opacity: 0, y: 24, scale: 0.92 });
@@ -332,6 +380,7 @@ export function useGateDrive({
                 paused: true,
                 onUpdate: () => {
                     Object.assign(carState, driveState(drive.u));
+                    gsap.set(sceneRef.current, getCarFocusTransform(carState));
                     renderCanvas();
                     const reached = drive.u >= 0.999;
                     if (reached !== carReachedGate) {
@@ -472,10 +521,12 @@ export function useGateDrive({
             const handleScrollDown = () => {
                 if (stage === 0) {
                     stage = 1;
+                    activeStage = 1;
                     onChangeRef.current?.(true);
                     driveTl.play();
                 } else if (stage === 1 && carReachedGate && !zoomTl.isActive()) {
                     stage = 2;
+                    activeStage = 2;
                     setAtGate(false);
                     zoomTl.timeScale(1).invalidate().play();
                 }
@@ -484,12 +535,14 @@ export function useGateDrive({
             const handleScrollUp = () => {
                 if (stage === 2) {
                     stage = 1;
+                    activeStage = 1;
                     scrollUpCooldownUntil = performance.now() + 500;
                     zoomTl.timeScale(1.8).reverse();
                 } else if (stage === 1) {
                     // Do not reverse the car while camera zoom is still closing or within inertia cooldown
                     if (zoomTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 0;
+                    activeStage = 0;
                     carReachedGate = false;
                     setAtGate(false);
                     onChangeRef.current?.(false);
@@ -509,7 +562,7 @@ export function useGateDrive({
         }, rootRef);
 
         return () => {
-            window.removeEventListener("resize", renderCanvas);
+            window.removeEventListener("resize", syncAll);
             observer?.kill();
             gCtx.revert();
         };
