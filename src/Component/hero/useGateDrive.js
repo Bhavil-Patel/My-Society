@@ -19,16 +19,24 @@ export function useGateDrive({
     previewCanvasRef,
     logCardRef,
     computerRef,
+    mobileRef,
+    mobileCanvasRef,
     onScrollStateChange,
 }) {
     const onChangeRef = useRef(onScrollStateChange);
     onChangeRef.current = onScrollStateChange;
 
     const [atGate, setAtGate] = useState(false);
+    const [atComputer, setAtComputer] = useState(false);
     const [logAdded, setLogAdded] = useState(false);
     const [previewState, setPreviewState] = useState({
         active: false,
         phase: "idle",
+        scanProgress: 0,
+    });
+    const [mobileState, setMobileState] = useState({
+        active: false,
+        step: "home",
         scanProgress: 0,
     });
 
@@ -48,6 +56,7 @@ export function useGateDrive({
             walkPhase: 0,
             walkBlend: 1,
             opacity: 0,
+            photo: 0,
         };
         const societyState = {
             guardInsideOpacity: 1,
@@ -57,6 +66,7 @@ export function useGateDrive({
             barrierVerified: false,
         };
         const previewAnim = { t: 0 };
+        const mobileAnim = { t: 0 };
 
         const getWorldMetrics = () => {
             const root = rootRef.current;
@@ -111,7 +121,16 @@ export function useGateDrive({
                 if (guardState.opacity <= 0.01) return;
                 const gx = (wCss - 1440 * s) / 2 + guardState.x * s;
                 const gy = hCss - 900 * s + guardState.y * s;
-                drawGuard3D(ctx, { ...guardState, x: gx, y: gy, scale: guardState.scale * s });
+                // Car front number plate in canvas coordinates
+                const plateX = (wCss - 1440 * s) / 2 + carState.x * s;
+                const plateY = hCss - 900 * s + (carState.y - 32) * s;
+                drawGuard3D(ctx, {
+                    ...guardState,
+                    x: gx,
+                    y: gy,
+                    scale: guardState.scale * s,
+                    scanTarget: { x: plateX, y: plateY },
+                });
             };
 
             if (guardState.y <= carState.y) {
@@ -286,6 +305,87 @@ export function useGateDrive({
             }
         };
 
+        const renderMobileCanvas = () => {
+            const mCanvas = mobileCanvasRef?.current;
+            const mCtx = mCanvas?.getContext("2d");
+            if (!mCanvas || !mCtx) return;
+            const rect = mCanvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = Math.round(rect.width * dpr);
+            const h = Math.round(rect.height * dpr);
+            if (mCanvas.width !== w || mCanvas.height !== h) {
+                mCanvas.width = w;
+                mCanvas.height = h;
+            }
+            mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const t = mobileAnim.t;
+            const smooth = (a, b, v) => {
+                const k = Math.min(1, Math.max(0, (v - a) / (b - a)));
+                return k * k * (3 - 2 * k);
+            };
+            // Scan portion is 0.28..0.68; zoom from full 3D model car onto front number plate
+            const zoom = smooth(0.32, 0.64, t);
+            const carScale = (rect.width / 260) * (1.15 + 1.55 * zoom);
+            const carX = rect.width * 0.5;
+            const carY = rect.height * (0.62 - 0.16 * zoom);
+
+            // Sky & gate driveway backdrop
+            const sky = mCtx.createLinearGradient(0, 0, 0, rect.height * 0.48);
+            sky.addColorStop(0, "#07282c");
+            sky.addColorStop(1, "#0f4247");
+            mCtx.fillStyle = sky;
+            mCtx.fillRect(0, 0, rect.width, rect.height * 0.48);
+
+            mCtx.fillStyle = "#16443d";
+            mCtx.fillRect(0, rect.height * 0.46, rect.width, rect.height * 0.54);
+
+            const road = mCtx.createLinearGradient(0, rect.height * 0.45, 0, rect.height);
+            road.addColorStop(0, "#38474b");
+            road.addColorStop(1, "#182124");
+            mCtx.fillStyle = road;
+            mCtx.beginPath();
+            mCtx.moveTo(rect.width * 0.18, rect.height * 0.46);
+            mCtx.lineTo(rect.width * 0.82, rect.height * 0.46);
+            mCtx.lineTo(rect.width * 1.1, rect.height);
+            mCtx.lineTo(-rect.width * 0.1, rect.height);
+            mCtx.closePath();
+            mCtx.fill();
+
+            drawCar3D(mCtx, {
+                x: carX,
+                y: carY,
+                yaw: -Math.PI * (0.42 + 0.08 * zoom),
+                scale: carScale,
+                wheelSpin: 0,
+                brake: 0,
+                headlights: 1,
+                driver: true,
+                indicator: 0,
+                steer: 0,
+                roll: 0,
+            });
+
+            // Plate target reticle
+            if (t >= 0.4) {
+                const alpha = smooth(0.4, 0.52, t);
+                const locked = t >= 0.68;
+                const pw = rect.width * 0.46;
+                const ph = rect.height * 0.16;
+                const px = (rect.width - pw) / 2;
+                const py = rect.height * 0.47;
+                mCtx.save();
+                mCtx.strokeStyle = locked
+                    ? `rgba(16, 185, 129, ${alpha})`
+                    : `rgba(143, 243, 228, ${0.9 * alpha})`;
+                mCtx.lineWidth = 2;
+                mCtx.strokeRect(px, py, pw, ph);
+                mCtx.restore();
+            }
+        };
+
         const getFocusTransform = (worldX, worldY, zoom, targetXRatio, targetYRatio) => {
             const { vw, vh, s, worldW, worldH } = getWorldMetrics();
             const rawX = vw * targetXRatio - worldX * s * zoom;
@@ -332,6 +432,7 @@ export function useGateDrive({
                 );
             }
             if (previewAnim.t > 0) renderPreviewCanvas();
+            if (mobileAnim.t >= 0.28) renderMobileCanvas();
         };
 
         syncSceneSize();
@@ -358,12 +459,37 @@ export function useGateDrive({
             gsap.set(previewRef.current, { opacity: 0, y: 20, scale: 0.94 });
             gsap.set(logCardRef.current, { opacity: 0, x: -24, scale: 0.96 });
             gsap.set(computerRef.current, { opacity: 0, y: 24, scale: 0.92 });
+            if (mobileRef?.current) {
+                gsap.set(mobileRef.current, { opacity: 0, y: 20, scale: 0.92 });
+            }
 
             let stage = 0; // 0 = initial, 1 = driving/at gate, 2 = camera zoom + ANPR preview
             let carReachedGate = false;
             let lastPhase = "idle";
             let lastLogAdded = false;
+            let lastMobileStep = "home";
             let scrollUpCooldownUntil = 0;
+
+            const syncMobileUI = (t) => {
+                const step =
+                    t < 0.12
+                        ? "home"
+                        : t < 0.28
+                        ? "app"
+                        : t < 0.68
+                        ? "scan"
+                        : t < 0.85
+                        ? "detected"
+                        : "logged";
+                const scanProgress =
+                    step === "scan" ? Math.min(1, (t - 0.28) / 0.4) : step === "detected" || step === "logged" ? 1 : 0;
+                if (step !== lastMobileStep || step === "scan") {
+                    const enteredScanner = step !== lastMobileStep && step === "scan";
+                    lastMobileStep = step;
+                    setMobileState({ active: t > 0.01, step, scanProgress });
+                    if (enteredScanner) requestAnimationFrame(renderMobileCanvas);
+                }
+            };
 
             const syncPreviewUI = (t) => {
                 const phase = t < 0.02 ? "idle" : t < 0.45 ? "car" : t < 0.85 ? "plate" : "verified";
@@ -399,13 +525,21 @@ export function useGateDrive({
             const computerLogAnim = { t: 0 };
             const zoomTl = gsap.timeline({
                 paused: true,
+                onComplete: () => {
+                    if (stage === 2) setAtComputer(true);
+                },
                 onReverseComplete: () => {
                     previewAnim.t = 0;
                     computerLogAnim.t = 0;
+                    mobileAnim.t = 0;
+                    guardState.photo = 0;
                     societyState.barrierVerified = false;
                     lastPhase = "idle";
                     lastLogAdded = false;
+                    lastMobileStep = "home";
+                    setAtComputer(false);
                     setLogAdded(false);
+                    setMobileState({ active: false, step: "home", scanProgress: 0 });
                     scrollUpCooldownUntil = performance.now() + 350;
                     setPreviewState({ active: false, phase: "idle", scanProgress: 0 });
                     renderCanvas();
@@ -518,6 +652,77 @@ export function useGateDrive({
                     4.1
                 );
 
+            // Stage 3: Hide computer screen, guard turns toward car side, takes out mobile and scans car
+            const guardScanTl = gsap.timeline({
+                paused: true,
+                onReverseComplete: () => {
+                    mobileAnim.t = 0;
+                    lastMobileStep = "home";
+                    guardState.photo = 0;
+                    guardState.yaw = Math.PI * 0.86;
+                    scrollUpCooldownUntil = performance.now() + 500;
+                    setMobileState({ active: false, step: "home", scanProgress: 0 });
+                    setAtComputer(true);
+                    renderCanvas();
+                },
+            });
+
+            guardScanTl
+                .fromTo(
+                    computerRef.current,
+                    { opacity: 1, y: 0, scale: 1 },
+                    { opacity: 0, y: 16, scale: 0.94, duration: 0.6, ease: "power2.in", immediateRender: false },
+                    0
+                )
+                .fromTo(
+                    guardState,
+                    { yaw: Math.PI * 0.86 },
+                    { yaw: Math.PI * 1.16, duration: 0.7, ease: "power2.inOut", immediateRender: false, onUpdate: renderCanvas },
+                    0.45
+                )
+                .fromTo(
+                    guardState,
+                    { photo: 0 },
+                    { photo: 0.42, duration: 0.8, ease: "none", immediateRender: false, onUpdate: renderCanvas },
+                    1.15
+                )
+                .fromTo(
+                    mobileRef.current,
+                    { opacity: 0, y: 20, scale: 0.92 },
+                    { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out", immediateRender: false },
+                    1.45
+                )
+                .fromTo(
+                    mobileAnim,
+                    { t: 0 },
+                    {
+                        t: 1,
+                        duration: 7.6,
+                        ease: "none",
+                        immediateRender: false,
+                        onUpdate: () => {
+                            syncMobileUI(mobileAnim.t);
+                            if (mobileAnim.t >= 0.28) renderMobileCanvas();
+                        },
+                    },
+                    1.75
+                )
+                .to(
+                    guardState,
+                    { photo: 0.68, duration: 3.2, ease: "none", onUpdate: renderCanvas },
+                    3.85
+                )
+                .to(
+                    mobileRef.current,
+                    { opacity: 0, y: 16, scale: 0.94, duration: 0.6, ease: "power2.in" },
+                    9.35
+                )
+                .to(
+                    guardState,
+                    { photo: 1, duration: 0.8, ease: "none", onUpdate: renderCanvas },
+                    9.35
+                );
+
             const handleScrollDown = () => {
                 if (stage === 0) {
                     stage = 1;
@@ -529,18 +734,30 @@ export function useGateDrive({
                     activeStage = 2;
                     setAtGate(false);
                     zoomTl.timeScale(1).invalidate().play();
+                } else if (stage === 2 && !zoomTl.isActive() && !guardScanTl.isActive()) {
+                    stage = 3;
+                    activeStage = 2;
+                    setAtComputer(false);
+                    guardScanTl.timeScale(1).play(0);
                 }
             };
 
             const handleScrollUp = () => {
-                if (stage === 2) {
+                if (stage === 3) {
+                    stage = 2;
+                    activeStage = 2;
+                    scrollUpCooldownUntil = performance.now() + 500;
+                    guardScanTl.timeScale(1.8).reverse();
+                } else if (stage === 2) {
+                    if (guardScanTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 1;
                     activeStage = 1;
+                    setAtComputer(false);
                     scrollUpCooldownUntil = performance.now() + 500;
                     zoomTl.timeScale(1.8).reverse();
                 } else if (stage === 1) {
                     // Do not reverse the car while camera zoom is still closing or within inertia cooldown
-                    if (zoomTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
+                    if (zoomTl.isActive() || guardScanTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 0;
                     activeStage = 0;
                     carReachedGate = false;
@@ -566,7 +783,7 @@ export function useGateDrive({
             observer?.kill();
             gCtx.revert();
         };
-    }, [rootRef, sceneRef, copyRef, canvasRef, previewRef, previewCanvasRef, logCardRef, computerRef]);
+    }, [rootRef, sceneRef, copyRef, canvasRef, previewRef, previewCanvasRef, logCardRef, computerRef, mobileRef, mobileCanvasRef]);
 
-    return { atGate, previewState, logAdded };
+    return { atGate, atComputer, previewState, logAdded, mobileState };
 }

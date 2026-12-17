@@ -3,6 +3,7 @@ import { useGateDrive } from "./useGateDrive";
 import { CameraPreview } from "./CameraPreview";
 import { VehicleLogHighlight } from "./VehicleLogHighlight";
 import { ComputerLogScreen } from "./ComputerLogScreen";
+import { MobileGuardPreview } from "./MobileGuardPreview";
 
 const WHITE = "#ffffff";
 
@@ -31,8 +32,10 @@ export default function Hero({ onScrollStateChange }) {
   const previewCanvasRef = useRef(null);
   const logCardRef = useRef(null);
   const computerRef = useRef(null);
+  const mobileRef = useRef(null);
+  const mobileCanvasRef = useRef(null);
 
-  const { atGate, previewState, logAdded } = useGateDrive({
+  const { atGate, atComputer, previewState, logAdded, mobileState } = useGateDrive({
     rootRef,
     sceneRef,
     copyRef,
@@ -41,6 +44,8 @@ export default function Hero({ onScrollStateChange }) {
     previewCanvasRef,
     logCardRef,
     computerRef,
+    mobileRef,
+    mobileCanvasRef,
     onScrollStateChange,
   });
 
@@ -119,6 +124,22 @@ export default function Hero({ onScrollStateChange }) {
       />
 
       <ComputerLogScreen ref={computerRef} logAdded={logAdded} />
+
+      {atComputer && !mobileState.active && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-40 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-6">
+          <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
+            <span>Vehicle logged • Scroll again for guard mobile scan</span>
+          </div>
+        </div>
+      )}
+
+      <MobileGuardPreview
+        ref={mobileRef}
+        canvasRef={mobileCanvasRef}
+        step={mobileState.step}
+        scanProgress={mobileState.scanProgress}
+      />
     </section>
   );
 }

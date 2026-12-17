@@ -138,6 +138,7 @@ export function drawGuard3D(ctx, state) {
     walkBlend: walkInput = 1,
     opacity = 1,
     photo = 0,
+    scanTarget = null,
   } = state;
 
   if (opacity <= 0.01) return;
@@ -397,6 +398,43 @@ export function drawGuard3D(ctx, state) {
   drawHead();
   arms.filter((a) => a.depth >= torsoDepth).forEach(drawArm);
   if (hasPhone && !behind) drawPhone(ctx, P, phoneAt, front);
+
+  // Mobile plate scan beam while phone is raised
+  const scan = active ? ease(photo, 0.42, 0.5) * (1 - ease(photo, 0.72, 0.78)) : 0;
+  if (scan > 0.01 && scanTarget) {
+    const f = P(phoneAt[0] + 0.01, phoneAt[1] + 0.02, phoneAt[2]);
+    const tx = scanTarget.x;
+    const ty = scanTarget.y;
+    const spreadX = 15 * scale;
+    const spreadY = 5 * scale;
+
+    ctx.save();
+    const beam = ctx.createLinearGradient(f.sx, f.sy, tx, ty);
+    beam.addColorStop(0, `rgba(143, 243, 228, ${0.65 * scan})`);
+    beam.addColorStop(1, `rgba(15, 163, 168, ${0.12 * scan})`);
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(f.sx, f.sy);
+    ctx.lineTo(tx - spreadX, ty - spreadY);
+    ctx.lineTo(tx + spreadX, ty + spreadY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sweeping scan line + target bracket on the number plate
+    const sweep = ((photo - 0.42) / 0.34) % 1;
+    const sweepY = ty - spreadY + sweep * spreadY * 2;
+    ctx.strokeStyle = `rgba(143, 243, 228, ${0.9 * scan})`;
+    ctx.lineWidth = Math.max(1.2, 1.8 * scale);
+    ctx.beginPath();
+    ctx.moveTo(tx - spreadX, sweepY);
+    ctx.lineTo(tx + spreadX, sweepY);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(143, 243, 228, ${0.6 * scan})`;
+    ctx.lineWidth = Math.max(1, 1.3 * scale);
+    ctx.strokeRect(tx - spreadX, ty - spreadY, spreadX * 2, spreadY * 2);
+    ctx.restore();
+  }
 
   // Camera flash
   const flash = active ? ease(photo, 0.58, 0.6) * (1 - ease(photo, 0.6, 0.68)) : 0;
