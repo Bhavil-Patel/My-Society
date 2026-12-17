@@ -86,6 +86,8 @@ export default function Navbar({
   const wrapRef = useRef(null);
   const navListRef = useRef(null);
   const itemRefs = useRef({});
+  const targetIdRef = useRef(null);
+  targetIdRef.current = hoveredId || activeId;
 
   /* Compact on scroll */
   useEffect(() => {
@@ -141,7 +143,12 @@ export default function Navbar({
   const moveTo = (id, instant = false) => {
     const el = itemRefs.current[id];
     if (!el) return;
-    setPill({ left: el.offsetLeft, width: el.offsetWidth, visible: true, instant });
+    setPill((prev) => ({
+      left: el.offsetLeft,
+      width: el.offsetWidth,
+      visible: true,
+      instant: instant || !prev.visible,
+    }));
   };
 
   const restorePill = (instant = false) => {
@@ -161,14 +168,21 @@ export default function Navbar({
     if (!listEl) return;
 
     const syncInstant = () => {
-      const targetId = hoveredId || activeId;
+      const targetId = targetIdRef.current;
       if (!targetId) return;
       const el = itemRefs.current[targetId];
       if (!el) return;
       setPill({ left: el.offsetLeft, width: el.offsetWidth, visible: true, instant: true });
     };
 
-    const ro = new ResizeObserver(syncInstant);
+    let skipFirst = true;
+    const ro = new ResizeObserver(() => {
+      if (skipFirst) {
+        skipFirst = false;
+        return;
+      }
+      syncInstant();
+    });
     ro.observe(listEl);
     Object.values(itemRefs.current).forEach((el) => {
       if (el) ro.observe(el);
@@ -179,7 +193,7 @@ export default function Navbar({
       ro.disconnect();
       window.removeEventListener("resize", syncInstant);
     };
-  }, [activeId, hoveredId]);
+  }, []);
 
   const handleLinkClick = (e, href, id) => {
     setMobileOpen(false);
@@ -260,7 +274,7 @@ export default function Navbar({
                 <img
                   src={logo}
                   alt={`${brandName} logo`}
-                  className="h-9 w-9 rounded-full object-contain transition-transform duration-500 group-hover:rotate-[8deg] group-hover:scale-105"
+                  className="h-9 w-9 rounded-full object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-[8deg] group-hover:scale-105"
                 />
                 <div
                   className={`overflow-hidden whitespace-nowrap transition-all duration-500 ease-out ${isScrolled
@@ -284,16 +298,20 @@ export default function Navbar({
               >
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none absolute inset-y-0 my-auto h-9 rounded-full bg-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(255,255,255,0.1),0_4px_14px_rgba(0,20,25,0.2)] ${pill.instant
-                    ? "transition-[opacity] duration-200"
-                    : "transition-[left,width,opacity] duration-500 ease-[cubic-bezier(.34,1.4,.5,1)]"
+                  className={`pointer-events-none absolute inset-y-0 left-0 my-auto h-9 will-change-[transform,width] ${pill.instant
+                    ? "transition-none"
+                    : "transition-[transform,width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                     }`}
                   style={{
-                    left: pill.left,
+                    transform: `translate3d(${pill.left}px, 0, 0)`,
                     width: pill.width,
-                    opacity: pill.visible ? 1 : 0,
                   }}
-                />
+                >
+                  <span
+                    className={`block h-full w-full rounded-full bg-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(255,255,255,0.12),0_4px_16px_rgba(143,243,228,0.16)] transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${pill.visible ? "scale-100 opacity-100" : "scale-90 opacity-0"
+                      }`}
+                  />
+                </span>
                 {NAV_ITEMS.map((item) => (
                   <li
                     key={item.id}
@@ -306,7 +324,7 @@ export default function Navbar({
                       onFocus={() => setHoveredId(item.id)}
                       onBlur={() => setHoveredId(null)}
                       onClick={(e) => handleLinkClick(e, item.href, item.id)}
-                      className={`lg-text relative block whitespace-nowrap rounded-full px-3.5 py-2.5 text-[15px] font-medium transition-colors duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8ff3e4]/70 lg:px-5 ${activeId === item.id
+                      className={`lg-text relative block whitespace-nowrap rounded-full px-3.5 py-2.5 text-[15px] font-medium transition-[color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.03] active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8ff3e4]/70 lg:px-5 ${activeId === item.id || hoveredId === item.id
                         ? "text-white"
                         : "text-white/80 hover:text-white"
                         }`}
@@ -323,13 +341,13 @@ export default function Navbar({
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group inline-flex h-10 items-center gap-1 rounded-full bg-[#8ff3e4]/90 pl-4 pr-3 text-sm font-bold md:h-12 md:pl-6 md:pr-4 md:text-[15px] text-[#03282b] shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_4px_16px_rgba(143,243,228,0.4)] transition-all duration-300 hover:bg-[#a6f7ec] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_6px_22px_rgba(143,243,228,0.55)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 active:scale-95"
+                  className="group inline-flex h-10 items-center gap-1 rounded-full bg-[#8ff3e4]/90 pl-4 pr-3 text-sm font-bold md:h-12 md:pl-6 md:pr-4 md:text-[15px] text-[#03282b] shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_4px_16px_rgba(143,243,228,0.4)] transition-[background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#a6f7ec] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_8px_24px_rgba(143,243,228,0.55)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 active:translate-y-0 active:scale-95"
                 >
                   <span>Book Demo</span>
                   <ChevronRight
                     size={16}
                     strokeWidth={2.6}
-                    className="transition-transform duration-300 group-hover:translate-x-0.5"
+                    className="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1"
                   />
                 </a>
 
@@ -384,7 +402,7 @@ export default function Navbar({
                         href={item.href}
                         tabIndex={mobileOpen ? 0 : -1}
                         onClick={(e) => handleLinkClick(e, item.href, item.id)}
-                        className={`lg-text block rounded-2xl px-4 py-3 text-base font-semibold transition-colors hover:bg-white/10 ${activeId === item.id
+                        className={`lg-text block rounded-2xl px-4 py-3 text-base font-semibold transition-[background-color,color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:translate-x-1 hover:bg-white/10 hover:text-white ${activeId === item.id
                           ? "bg-white/[0.12] text-white"
                           : "text-white/85"
                           }`}
