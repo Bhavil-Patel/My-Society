@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useGateDrive } from "./useGateDrive";
 import { CameraPreview } from "./CameraPreview";
 import { VehicleLogHighlight } from "./VehicleLogHighlight";
@@ -6,6 +6,11 @@ import { ComputerLogScreen } from "./ComputerLogScreen";
 import { MobileGuardPreview } from "./MobileGuardPreview";
 
 const WHITE = "#ffffff";
+const ENTRY_ROLES = [
+  { id: "resident", label: "Resident" },
+  { id: "visitor", label: "Visitor" },
+  { id: "service-partner", label: "Service partner" },
+];
 
 // [x, y, width, height, fill, rx, opacity]
 const R = ({ d }) =>
@@ -35,7 +40,9 @@ export default function Hero({ onScrollStateChange }) {
   const mobileRef = useRef(null);
   const mobileCanvasRef = useRef(null);
 
-  const { atGate, atComputer, previewState, logAdded, mobileState } = useGateDrive({
+  const [selectedRole, setSelectedRole] = useState("resident");
+
+  const { atGate, atComputer, previewState, logAdded, mobileState, restartFromStart } = useGateDrive({
     rootRef,
     sceneRef,
     copyRef,
@@ -48,6 +55,11 @@ export default function Hero({ onScrollStateChange }) {
     mobileCanvasRef,
     onScrollStateChange,
   });
+
+  const handleRoleChange = (roleId) => {
+    setSelectedRole(roleId);
+    restartFromStart();
+  };
 
   return (
     <section
@@ -102,6 +114,32 @@ export default function Hero({ onScrollStateChange }) {
             </span>{" "}
             with ANPR plate capture, entry timestamps, and visitor records in one place.
           </p>
+          <fieldset className="hero-copy-item mt-3.5 flex flex-wrap items-center gap-2 sm:mt-4 sm:gap-2.5">
+            <legend className="sr-only">Select entry type</legend>
+            {ENTRY_ROLES.map((role) => {
+              const checked = selectedRole === role.id;
+              return (
+                <label
+                  key={role.id}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 sm:text-sm ${
+                    checked
+                      ? "border-[#0b4a4d] bg-[#0b4a4d] text-white shadow-sm"
+                      : "border-[#0b4a4d]/20 bg-[#e6fbf8]/80 text-[#052a2c] hover:border-[#0b4a4d]/45 hover:bg-[#e6fbf8]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="entryRole"
+                    value={role.id}
+                    checked={checked}
+                    onChange={() => handleRoleChange(role.id)}
+                    className="h-3.5 w-3.5 cursor-pointer accent-[#0fa3a8]"
+                  />
+                  <span>{role.label}</span>
+                </label>
+              );
+            })}
+          </fieldset>
         </div>
       </div>
 

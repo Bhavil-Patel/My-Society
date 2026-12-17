@@ -25,6 +25,7 @@ export function useGateDrive({
 }) {
     const onChangeRef = useRef(onScrollStateChange);
     onChangeRef.current = onScrollStateChange;
+    const restartRef = useRef(null);
 
     const [atGate, setAtGate] = useState(false);
     const [atComputer, setAtComputer] = useState(false);
@@ -831,14 +832,81 @@ export function useGateDrive({
                 onUp: handleScrollDown,
                 onDown: handleScrollUp,
             });
+
+            restartRef.current = () => {
+                guardScanTl.pause(0);
+                zoomTl.pause(0);
+                driveTl.pause(0);
+
+                drive.u = 0;
+                carEnter.p = 0;
+                previewAnim.t = 0;
+                computerLogAnim.t = 0;
+                mobileAnim.t = 0;
+
+                Object.assign(carState, driveState(0), { indicator: 0 });
+                Object.assign(guardState, {
+                    x: 1136,
+                    y: 612,
+                    yaw: Math.PI,
+                    scale: 0.92,
+                    walkPhase: 0,
+                    walkBlend: 1,
+                    opacity: 0,
+                    photo: 0,
+                });
+                Object.assign(societyState, {
+                    guardInsideOpacity: 1,
+                    guardInsideX: 0,
+                    scanOpacity: 0,
+                    scanScale: 0.35,
+                    barrierVerified: false,
+                    barrierOpen: 0,
+                });
+
+                carReachedGate = false;
+                lastPhase = "idle";
+                lastLogAdded = false;
+                lastMobileStep = "home";
+                scrollUpCooldownUntil = 0;
+
+                gsap.set(copyRef.current, { opacity: 1, y: 0 });
+                gsap.set(previewRef.current, { opacity: 0, y: 20, scale: 0.94 });
+                gsap.set(logCardRef.current, { opacity: 0, x: -24, scale: 0.96 });
+                gsap.set(computerRef.current, { opacity: 0, y: 24, scale: 0.92 });
+                if (mobileRef?.current) {
+                    gsap.set(mobileRef.current, { opacity: 0, y: 20, scale: 0.92 });
+                }
+                gsap.set(sceneRef.current, { transformOrigin: "0 0", ...getCarFocusTransform(carState) });
+
+                setAtGate(false);
+                setAtComputer(false);
+                setLogAdded(false);
+                setPreviewState({ active: false, phase: "idle", scanProgress: 0 });
+                setMobileState({ active: false, step: "home", scanProgress: 0 });
+                renderCanvas();
+
+                stage = 1;
+                activeStage = 1;
+                onChangeRef.current?.(true);
+                driveTl.play(0);
+            };
         }, rootRef);
 
         return () => {
+            restartRef.current = null;
             window.removeEventListener("resize", syncAll);
             observer?.kill();
             gCtx.revert();
         };
     }, [rootRef, sceneRef, copyRef, canvasRef, previewRef, previewCanvasRef, logCardRef, computerRef, mobileRef, mobileCanvasRef]);
 
-    return { atGate, atComputer, previewState, logAdded, mobileState };
+    return {
+        atGate,
+        atComputer,
+        previewState,
+        logAdded,
+        mobileState,
+        restartFromStart: () => restartRef.current?.(),
+    };
 }
