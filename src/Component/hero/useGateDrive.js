@@ -3,8 +3,8 @@ import gsap from "gsap";
 import { Observer } from "gsap/Observer";
 import { drawCar3D } from "../3DModels/Car3D";
 import { drawGuard3D } from "../3DModels/Guard3D";
-import { drawSociety3D } from "../3DModels/Society3D";
-import { driveState } from "./driveMotion";
+import { drawSociety3D, drawSocietyGateForeground3D } from "../3DModels/Society3D";
+import { driveState, enterSocietyState } from "./driveMotion";
 
 gsap.registerPlugin(Observer);
 
@@ -64,6 +64,7 @@ export function useGateDrive({
             scanOpacity: 0,
             scanScale: 0.35,
             barrierVerified: false,
+            barrierOpen: 0,
         };
         const previewAnim = { t: 0 };
         const mobileAnim = { t: 0 };
@@ -100,7 +101,22 @@ export function useGateDrive({
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, wCss, hCss);
 
-            drawSociety3D(ctx, wCss, hCss, societyState);
+            const drawGuardInWorld = (targetCtx) => {
+                if (guardState.opacity <= 0.01) return;
+                drawGuard3D(targetCtx, {
+                    ...guardState,
+                    scanTarget: { x: carState.x, y: carState.y - 32 },
+                });
+            };
+
+            const carPastGate = carState.y < 620;
+            drawSociety3D(
+                ctx,
+                wCss,
+                hCss,
+                societyState,
+                carPastGate ? null : drawGuardInWorld
+            );
 
             // Same xMidYMax slice mapping as the SVG
             const s = Math.max(wCss / 1440, hCss / 900);
@@ -108,7 +124,10 @@ export function useGateDrive({
             const cy = hCss - 900 * s + carState.y * s;
 
             const drawCar = () => {
+                const alpha = carState.opacity ?? 1;
+                if (alpha <= 0.01) return;
                 ctx.save();
+                ctx.globalAlpha = alpha;
                 // nose dips under braking (strongest in side view)
                 ctx.translate(cx, cy);
                 ctx.rotate((carState.dive || 0) * Math.cos(carState.yaw));
@@ -133,12 +152,17 @@ export function useGateDrive({
                 });
             };
 
-            if (guardState.y <= carState.y) {
-                drawGuard();
+            if (!carPastGate) {
                 drawCar();
             } else {
-                drawCar();
-                drawGuard();
+                if (guardState.y <= carState.y) {
+                    drawGuard();
+                    drawCar();
+                } else {
+                    drawCar();
+                    drawGuard();
+                }
+                drawSocietyGateForeground3D(ctx, wCss, hCss, societyState);
             }
         };
 
@@ -652,14 +676,19 @@ export function useGateDrive({
                     4.1
                 );
 
-            // Stage 3: Hide computer screen, guard turns toward car side, takes out mobile and scans car
+            // Stage 3: Hide computer screen, guard turns toward car side, takes out mobile and scans car,
+            // then barricade opens and car drives into the society
+            const carEnter = { p: 0 };
             const guardScanTl = gsap.timeline({
                 paused: true,
                 onReverseComplete: () => {
                     mobileAnim.t = 0;
+                    carEnter.p = 0;
                     lastMobileStep = "home";
                     guardState.photo = 0;
                     guardState.yaw = Math.PI * 0.86;
+                    societyState.barrierOpen = 0;
+                    Object.assign(carState, driveState(1));
                     scrollUpCooldownUntil = performance.now() + 500;
                     setMobileState({ active: false, step: "home", scanProgress: 0 });
                     setAtComputer(true);
@@ -721,6 +750,32 @@ export function useGateDrive({
                     guardState,
                     { photo: 1, duration: 0.8, ease: "none", onUpdate: renderCanvas },
                     9.35
+                )
+                .to(
+                    guardState,
+                    { yaw: Math.PI * 0.88, duration: 0.6, ease: "power2.inOut", onUpdate: renderCanvas },
+                    9.55
+                )
+                .fromTo(
+                    societyState,
+                    { barrierOpen: 0 },
+                    { barrierOpen: 1, duration: 0.85, ease: "power2.out", immediateRender: false, onUpdate: renderCanvas },
+                    9.55
+                )
+                .fromTo(
+                    carEnter,
+                    { p: 0 },
+                    {
+                        p: 1,
+                        duration: 2.8,
+                        ease: "none",
+                        immediateRender: false,
+                        onUpdate: () => {
+                            Object.assign(carState, enterSocietyState(carEnter.p));
+                            renderCanvas();
+                        },
+                    },
+                    10.1
                 );
 
             const handleScrollDown = () => {

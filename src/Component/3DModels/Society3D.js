@@ -553,6 +553,107 @@ function drawGateArch3D(ctx) {
   ctx.fillText("MY SOCIETY", 1032, 490);
 }
 
+function drawBasementParking3D(ctx) {
+  // Connecting inner driveway from gate apron (y=588) to ramp start (y=574)
+  const innerRoad = ctx.createLinearGradient(0, 588, 0, 550);
+  innerRoad.addColorStop(0, "#3a494e");
+  innerRoad.addColorStop(0.5, "#283438");
+  innerRoad.addColorStop(1, "#0f191c");
+  ctx.fillStyle = innerRoad;
+  ctx.beginPath();
+  ctx.moveTo(926, 588);
+  ctx.lineTo(1106, 588);
+  ctx.lineTo(1070, 550);
+  ctx.lineTo(962, 550);
+  ctx.closePath();
+  ctx.fill();
+
+  // Left & Right concrete ramp retaining walls
+  ctx.fillStyle = "#9eb4b6";
+  ctx.beginPath();
+  ctx.moveTo(922, 588);
+  ctx.lineTo(958, 550);
+  ctx.lineTo(958, 534);
+  ctx.lineTo(922, 580);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(1110, 588);
+  ctx.lineTo(1074, 550);
+  ctx.lineTo(1074, 534);
+  ctx.lineTo(1110, 580);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ramp side wall top coping
+  ctx.strokeStyle = "#dce7e7";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(922, 580);
+  ctx.lineTo(958, 534);
+  ctx.moveTo(1110, 580);
+  ctx.lineTo(1074, 534);
+  ctx.stroke();
+
+  // Subtle downward chevron & lane guide on the ramp
+  ctx.strokeStyle = "rgba(143, 243, 228, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(1002, 574);
+  ctx.lineTo(1016, 566);
+  ctx.lineTo(1030, 574);
+  ctx.moveTo(1005, 563);
+  ctx.lineTo(1016, 556);
+  ctx.lineTo(1027, 563);
+  ctx.stroke();
+
+  // Dark underground tunnel mouth
+  const tunnelGrad = ctx.createLinearGradient(0, 524, 0, 552);
+  tunnelGrad.addColorStop(0, "#020b0d");
+  tunnelGrad.addColorStop(1, "#091b1e");
+  ctx.fillStyle = tunnelGrad;
+  ctx.beginPath();
+  ctx.moveTo(958, 552);
+  ctx.lineTo(958, 524);
+  ctx.lineTo(1074, 524);
+  ctx.lineTo(1074, 552);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle interior ceiling light strip inside basement entrance
+  ctx.fillStyle = "rgba(143, 243, 228, 0.25)";
+  ctx.fillRect(974, 526, 84, 3);
+
+  drawBasementPortalFrame3D(ctx);
+}
+
+function drawBasementPortalFrame3D(ctx) {
+  // Portal header beam & side pillars
+  ctx.fillStyle = "#052a2c";
+  ctx.fillRect(952, 510, 128, 15);
+  ctx.fillStyle = "#0b4a4d";
+  ctx.fillRect(952, 523, 128, 2.5);
+  ctx.fillStyle = "#11373a";
+  ctx.fillRect(952, 525, 7, 27);
+  ctx.fillRect(1073, 525, 7, 27);
+
+  // "P" Parking badge + BASEMENT PARKING label
+  ctx.fillStyle = "#0fa3a8";
+  ctx.beginPath();
+  ctx.roundRect(960, 512.5, 11, 10, 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 8px 'Bricolage Grotesque', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("P", 965.5, 520.5);
+
+  ctx.fillStyle = "#e6fbf8";
+  ctx.font = "700 8px 'Bricolage Grotesque', system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("BASEMENT PARKING", 975, 520.5);
+}
+
 function drawGuardCabinAndCamera3D(ctx, state) {
   const {
     guardInsideOpacity = 1,
@@ -671,7 +772,7 @@ function drawGuardCabinAndCamera3D(ctx, state) {
 }
 
 function drawBarricade3D(ctx, state) {
-  const { barrierVerified = false } = state;
+  const { barrierVerified = false, barrierOpen = 0 } = state;
   drawShadow(ctx, 1115, 618, 18, 5, 0.42);
 
   // 3D Pedestal
@@ -704,6 +805,7 @@ function drawBarricade3D(ctx, state) {
   // Boom arm
   ctx.save();
   ctx.translate(1108, 592);
+  if (barrierOpen > 0) ctx.rotate(barrierOpen * Math.PI * 0.42);
   ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = "#052a2c";
   ctx.lineWidth = 1.2;
@@ -948,7 +1050,7 @@ function drawAtmosphere(ctx) {
 let staticCache = null;
 if (typeof document !== "undefined") document.fonts?.ready.then(() => (staticCache = null));
 
-export function drawSociety3D(ctx, width, height, state = {}) {
+export function drawSociety3D(ctx, width, height, state = {}, drawBehindBarricade = null) {
   const s = Math.max(width / 1440, height / 900);
 
   ctx.save();
@@ -976,8 +1078,8 @@ export function drawSociety3D(ctx, width, height, state = {}) {
       [95, 505, 1.05], [240, 518, 0.9], [420, 514, 0.95],
       [702, 516, 0.92], [965, 516, 0.88], [1405, 502, 1.05],
     ]) drawTree3D(c, tx, ty, ts);
+    drawBasementParking3D(c);
     drawCompoundWalls3D(c);
-    drawGateArch3D(c);
     for (const lx of [175, 480, 1295]) drawStreetLamp3D(c, lx);
 
     staticCache = { key, canvas };
@@ -988,7 +1090,22 @@ export function drawSociety3D(ctx, width, height, state = {}) {
   ctx.drawImage(staticCache.canvas, 0, 0);
   ctx.restore();
 
-  drawGuardCabinAndCamera3D(ctx, state);
+  drawBehindBarricade?.(ctx);
   drawBarricade3D(ctx, state);
+  drawGateArch3D(ctx);
+  drawGuardCabinAndCamera3D(ctx, state);
+  ctx.restore();
+}
+
+export function drawSocietyGateForeground3D(ctx, width, height, state = {}) {
+  const s = Math.max(width / 1440, height / 900);
+
+  ctx.save();
+  ctx.translate((width - 1440 * s) / 2, height - 900 * s);
+  ctx.scale(s, s);
+  drawBasementPortalFrame3D(ctx);
+  drawBarricade3D(ctx, state);
+  drawGateArch3D(ctx);
+  drawGuardCabinAndCamera3D(ctx, state);
   ctx.restore();
 }

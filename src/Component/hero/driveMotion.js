@@ -78,5 +78,36 @@ export function driveState(u) {
     dive: Math.max(0, decel) * 0.008, // nose dips under braking
     brake: (u > 0.3 && u < 0.55) || u > 0.75 ? 1 : 0,
     indicator: u > 0.25 && u < 0.85 && Math.floor(u * 12) % 2 === 0 ? 1 : 0,
+    opacity: 1,
+  };
+}
+
+// Post-scan entry: car accelerates from stopped at the gate (p = 0) through the open
+// barricade, down the ramp, and into the basement parking entrance (p = 1).
+export function enterSocietyState(p) {
+  const t = clamp(p);
+  // Ease-in acceleration from stop, then steady descent into the basement
+  const eased = t < 0.35 ? (t * t) / 0.35 * 0.55 : 0.1925 + (t - 0.35) * 1.2423;
+  const distNorm = clamp(eased);
+
+  const rx = 1016;
+  const ry = 668.5 - 110 * distNorm;
+  const rampDip = smooth(0.55, 1, distNorm) * 6;
+  const yaw = Math.PI / 2;
+  const scale = 0.88 - 0.38 * distNorm;
+  const groundDist = (110 * distNorm) / DEPTH;
+
+  return {
+    x: rx + Math.cos(yaw) * AXLE * scale,
+    y: ry - Math.sin(yaw) * AXLE * scale * 0.238 + rampDip,
+    yaw,
+    scale,
+    steer: 0,
+    wheelSpin: (LENGTH + groundDist) / WHEEL_R,
+    roll: 0,
+    dive: 0,
+    brake: 0,
+    indicator: 0,
+    opacity: 1 - smooth(0.74, 0.98, t),
   };
 }
