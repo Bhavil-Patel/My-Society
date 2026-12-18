@@ -3,8 +3,8 @@ import './App.css';
 import Navbar from './Component/Common/Navbar';
 import Strip from './Component/Common/Strip';
 import WhatsAppFloat from './Component/Common/WhatsAppFloat';
-import LandingPage from './Component/intro/LandingPage';
-import Hero from './Component/hero/Hero';
+import LandingPage from './Component/Intro/LandingPage';
+import Hero from './Component/Hero/Hero';
 
 function App() {
   const [heroScrolled, setHeroScrolled] = useState(false);
