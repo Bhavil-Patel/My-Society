@@ -89,7 +89,7 @@ export function AppHome({ highlight }) {
   );
 }
 
-function Keyboard({ pressed }) {
+export function Keyboard({ pressed }) {
   return (
     <div className="space-y-1 bg-[#111213] px-1 py-1.5 text-white">
       {["1234567890", "qwertyuiop", "asdfghjkl", "⇧zxcvbnm⌫"].map((row) => (

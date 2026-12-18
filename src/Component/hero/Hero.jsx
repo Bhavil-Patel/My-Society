@@ -177,7 +177,9 @@ export default function Hero({ onScrollStateChange }) {
             <span>
               {selectedRole === "service-partner"
                 ? "Service bike logged • Scroll again for parcel handover"
-                : "Vehicle logged • Scroll again for guard mobile scan"}
+                : selectedRole === "visitor"
+                  ? "Vehicle logged • Scroll again for driver to meet guard"
+                  : "Vehicle logged • Scroll again for guard mobile scan"}
             </span>
           </div>
         </div>

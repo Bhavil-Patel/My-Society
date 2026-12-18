@@ -3,6 +3,7 @@ import gsap from "gsap";
 import { Observer } from "gsap/Observer";
 import { drawCar3D } from "../3DModels/Car3D";
 import { drawBike3D } from "../3DModels/Bike3D";
+import { drawCarDriver3D } from "../3DModels/CarDriver3D";
 import { drawDeliveryDriver3D } from "../3DModels/DeliveryDriver3D";
 import { createWalk } from "../3DModels/driverGait";
 import { drawGuard3D } from "../3DModels/Guard3D";
@@ -61,8 +62,8 @@ export function useGateDrive({
         const getEnterSocietyState = (p) =>
             roleRef.current === "service-partner" ? enterSocietyBikeState(p) : enterSocietyState(p);
 
-        // Vehicle, delivery driver, 3D guard & 3D society state in the 1440x900 coordinates
-        const carState = { ...getDriveState(reduce ? 1 : 0), indicator: 0, driver: true, bagOpen: 0, parcelInBag: false };
+        // Vehicle, delivery/visitor driver, 3D guard & 3D society state in the 1440x900 coordinates
+        const carState = { ...getDriveState(reduce ? 1 : 0), indicator: 0, driver: true, doorOpen: 0, bagOpen: 0, parcelInBag: false };
         const driverState = {
             x: 995,
             y: 664,
@@ -74,6 +75,9 @@ export function useGateDrive({
             reachBag: 0,
             carryParcel: 0,
             giveParcel: 0,
+            crouch: 0,
+            closeDoor: 0,
+            greet: 0,
         };
         const guardState = {
             x: 1136,
@@ -197,7 +201,8 @@ export function useGateDrive({
                 if (driverState.opacity <= 0.01) return;
                 const dx = (wCss - 1440 * s) / 2 + driverState.x * s;
                 const dy = hCss - 900 * s + driverState.y * s;
-                drawDeliveryDriver3D(ctx, {
+                const drawFn = roleRef.current === "visitor" ? drawCarDriver3D : drawDeliveryDriver3D;
+                drawFn(ctx, {
                     ...driverState,
                     x: dx,
                     y: dy,
@@ -1008,6 +1013,149 @@ export function useGateDrive({
                     10.1
                 );
 
+            // Stage 3 (visitor): Hide computer screen, car driver-side door swings open,
+            // driver steps out of the car, closes the door, and walks to the guard
+            const visitorPath = { t: 0 };
+            const visitorWaypoints = [
+                { x: 1066, y: 656 },
+                { x: 1072, y: 645 },
+                { x: 1069, y: 632 },
+                { x: 1062, y: 623 },
+            ];
+            const evalVisitorSpline = (t) => {
+                const clamped = Math.min(1, Math.max(0, t));
+                const segs = visitorWaypoints.length - 1;
+                const scaled = clamped * segs;
+                const i = Math.min(segs - 1, Math.floor(scaled));
+                const u = scaled - i;
+                const p0 = visitorWaypoints[Math.max(0, i - 1)];
+                const p1 = visitorWaypoints[i];
+                const p2 = visitorWaypoints[i + 1];
+                const p3 = visitorWaypoints[Math.min(segs, i + 2)];
+                const u2 = u * u;
+                const u3 = u2 * u;
+                const catmull = (a, b, c, d) =>
+                    0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
+                return {
+                    x: catmull(p0.x, p1.x, p2.x, p3.x),
+                    y: catmull(p0.y, p1.y, p2.y, p3.y),
+                };
+            };
+            const visitorWalk = createWalk(evalVisitorSpline, { startYaw: 1.35, endYaw: 0.93 });
+            const VISITOR_WALK_START = 2.05;
+            const VISITOR_END = VISITOR_WALK_START + visitorWalk.duration;
+
+            const visitorEntryTl = gsap.timeline({
+                paused: true,
+                onReverseComplete: () => {
+                    visitorPath.t = 0;
+                    Object.assign(carState, getDriveState(1), {
+                        driver: true,
+                        doorOpen: 0,
+                    });
+                    Object.assign(driverState, {
+                        opacity: 0,
+                        crouch: 0,
+                        closeDoor: 0,
+                        greet: 0,
+                        walkBlend: 0,
+                        walkPhase: 0,
+                    });
+                    guardState.yaw = Math.PI * 0.86;
+                    scrollUpCooldownUntil = performance.now() + 500;
+                    setAtComputer(true);
+                    renderCanvas();
+                },
+            });
+
+            visitorEntryTl
+                .fromTo(
+                    computerRef.current,
+                    { opacity: 1, y: 0, scale: 1 },
+                    { opacity: 0, y: 16, scale: 0.94, duration: 0.45, ease: "power2.in", immediateRender: false },
+                    0
+                )
+                .fromTo(
+                    carState,
+                    { doorOpen: 0 },
+                    { doorOpen: 1, duration: 0.65, ease: "power2.out", immediateRender: false, onUpdate: renderCanvas },
+                    0.3
+                )
+                .call(
+                    () => {
+                        const forward = !visitorEntryTl.reversed();
+                        carState.driver = !forward;
+                        driverState.opacity = forward ? 1 : 0;
+                        renderCanvas();
+                    },
+                    null,
+                    0.75
+                )
+                .fromTo(
+                    driverState,
+                    {
+                        x: 1040,
+                        y: 653,
+                        yaw: 0.15,
+                        scale: 0.88,
+                        walkPhase: 0,
+                        walkBlend: 0.35,
+                        crouch: 1,
+                        closeDoor: 0,
+                        greet: 0,
+                    },
+                    {
+                        x: 1066,
+                        y: 656,
+                        yaw: 0.35,
+                        walkPhase: Math.PI * 0.8,
+                        crouch: 0,
+                        duration: 0.7,
+                        ease: "power2.out",
+                        immediateRender: false,
+                        onUpdate: renderCanvas,
+                    },
+                    0.75
+                )
+                .to(driverState, { walkBlend: 0, duration: 0.2, onUpdate: renderCanvas }, 1.25)
+                .to(driverState, { yaw: 1.35, closeDoor: 1, duration: 0.32, ease: "power2.inOut", onUpdate: renderCanvas }, 1.35)
+                .to(carState, { doorOpen: 0, duration: 0.5, ease: "power2.inOut", onUpdate: renderCanvas }, 1.55)
+                .to(driverState, { closeDoor: 0, duration: 0.3, ease: "power2.out", onUpdate: renderCanvas }, 1.75)
+                .fromTo(
+                    visitorPath,
+                    { t: 0 },
+                    {
+                        t: 1,
+                        duration: visitorWalk.duration,
+                        ease: "none",
+                        immediateRender: false,
+                        onUpdate: () => {
+                            const pose = visitorWalk.sample(visitorPath.t);
+                            const scale = 0.88 - 0.04 * Math.min(1, Math.max(0, (656 - pose.y) / 33));
+                            Object.assign(driverState, pose, { scale });
+                            renderCanvas();
+                        },
+                    },
+                    VISITOR_WALK_START
+                )
+                .fromTo(
+                    guardState,
+                    { yaw: Math.PI * 0.86 },
+                    { yaw: Math.PI * 1.18, duration: 0.55, ease: "power2.inOut", immediateRender: false, onUpdate: renderCanvas },
+                    VISITOR_END - 0.55
+                )
+                .fromTo(
+                    driverState,
+                    { greet: 0 },
+                    { greet: 1, duration: 0.45, ease: "power2.out", immediateRender: false, onUpdate: renderCanvas },
+                    VISITOR_END + 0.05
+                )
+                .to(
+                    driverState,
+                    { greet: 0.25, duration: 0.55, ease: "power1.inOut", onUpdate: renderCanvas },
+                    VISITOR_END + 0.65
+                );
+
             // Stage 3 (service-partner): No guard mobile scan and barricade stays closed; on scroll after CCTV scan,
             // driver gets off bike, takes parcel from bag, walks around rear of bike to guard, and stops there
             const servicePath = { t: 0 };
@@ -1459,12 +1607,14 @@ export function useGateDrive({
                     activeStage = 2;
                     setAtGate(false);
                     zoomTl.timeScale(1).invalidate().play();
-                } else if (stage === 2 && !zoomTl.isActive() && !guardScanTl.isActive() && !serviceEntryTl.isActive()) {
+                } else if (stage === 2 && !zoomTl.isActive() && !guardScanTl.isActive() && !serviceEntryTl.isActive() && !visitorEntryTl.isActive()) {
                     stage = 3;
                     activeStage = 2;
                     setAtComputer(false);
                     if (roleRef.current === "service-partner") {
                         serviceEntryTl.timeScale(1).play(0);
+                    } else if (roleRef.current === "visitor") {
+                        visitorEntryTl.timeScale(1).play(0);
                     } else {
                         guardScanTl.timeScale(1).play(0);
                     }
@@ -1497,11 +1647,13 @@ export function useGateDrive({
                     scrollUpCooldownUntil = performance.now() + 500;
                     if (roleRef.current === "service-partner") {
                         serviceEntryTl.timeScale(1.8).reverse();
+                    } else if (roleRef.current === "visitor") {
+                        visitorEntryTl.timeScale(1.8).reverse();
                     } else {
                         guardScanTl.timeScale(1.8).reverse();
                     }
                 } else if (stage === 2) {
-                    if (guardScanTl.isActive() || serviceEntryTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
+                    if (guardScanTl.isActive() || serviceEntryTl.isActive() || visitorEntryTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 1;
                     activeStage = 1;
                     setAtComputer(false);
@@ -1509,7 +1661,7 @@ export function useGateDrive({
                     zoomTl.timeScale(1.8).reverse();
                 } else if (stage === 1) {
                     // Do not reverse the car while camera zoom is still closing or within inertia cooldown
-                    if (zoomTl.isActive() || guardScanTl.isActive() || serviceEntryTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
+                    if (zoomTl.isActive() || guardScanTl.isActive() || serviceEntryTl.isActive() || visitorEntryTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 0;
                     activeStage = 0;
                     carReachedGate = false;
@@ -1537,19 +1689,21 @@ export function useGateDrive({
                 guardScanTl.pause(0);
                 serviceEntryTl.pause(0);
                 serviceHandoverTl.pause(0);
+                visitorEntryTl.pause(0);
                 zoomTl.pause(0);
                 driveTl.pause(0);
 
                 drive.u = 0;
                 carEnter.p = 0;
                 servicePath.t = 0;
+                visitorPath.t = 0;
                 returnPath.t = 0;
                 bikeExit.p = 0;
                 previewAnim.t = 0;
                 computerLogAnim.t = 0;
                 mobileAnim.t = 0;
 
-                Object.assign(carState, getDriveState(0), { indicator: 0, driver: true, bagOpen: 0, parcelInBag: false });
+                Object.assign(carState, getDriveState(0), { indicator: 0, driver: true, doorOpen: 0, bagOpen: 0, parcelInBag: false });
                 Object.assign(driverState, {
                     x: 995,
                     y: 664,
@@ -1561,6 +1715,9 @@ export function useGateDrive({
                     reachBag: 0,
                     carryParcel: 0,
                     giveParcel: 0,
+                    crouch: 0,
+                    closeDoor: 0,
+                    greet: 0,
                 });
                 Object.assign(guardState, {
                     x: 1136,

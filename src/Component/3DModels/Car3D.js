@@ -305,7 +305,7 @@ function drawDriver(ctx, P, glass, size, steer, fromBehind) {
 /* ---------- Main ---------- */
 
 export function drawCar3D(ctx, state) {
-  const { x, y, yaw, scale, wheelSpin, brake, indicator, steer = 0, roll = 0, headlights = 0, driver = true } = state;
+  const { x, y, yaw, scale, wheelSpin, brake, indicator, steer = 0, roll = 0, headlights = 0, driver = true, doorOpen = 0 } = state;
   const size = 96 * scale;
   const P = (lx, ly, lz) => projectPoint(lx, ly, lz, yaw, x, y, size, roll);
   const PWheel = (lx, ly, lz) => projectPoint(lx, ly, lz, yaw, x, y, size, 0);
@@ -354,13 +354,129 @@ export function drawCar3D(ctx, state) {
     }
   };
 
+  const doorSwing = clamp(doorOpen);
+  const inFrontRightDoor = (mx) => doorSwing > 0.01 && mx >= -0.09 && mx <= 0.4;
+
   loft(-1.14, 1.16, 58, bodySection, () => paintColor, 0);
   loft(-0.82, 0.54, 36, cabinSection, (mx, j, last) => {
     const side = j === 0 || j === last;
     const roof = !side && mx > -0.4 && mx < 0.12;
+    if (j === last && inFrontRightDoor(mx)) return () => "#0a1216";
     if (side) return Math.abs(mx + 0.09) < 0.022 || mx < -0.54 ? paintColor : glassColor;
     return roof ? paintColor : glassColor;
   }, 0.04);
+
+  // Open front-right driver door (hinged at A-pillar x = 0.40, +z side)
+  if (doorSwing > 0.01 && faces([0, 0.15, 1])) {
+    const hingeX = 0.4;
+    const hingeZ = curve(WIDTH, hingeX);
+    const theta = doorSwing * 1.12;
+    const cosD = Math.cos(theta);
+    const sinD = Math.sin(theta);
+    const doorPt = ([lx, ly, lz]) => {
+      const dx = lx - hingeX;
+      const dz = lz - hingeZ;
+      return [hingeX + dx * cosD + dz * sinD, ly, hingeZ - dx * sinD + dz * cosD];
+    };
+
+    // Dark cabin doorway cavity + seat edge visible inside the open door
+    const cavity = [
+      [-0.08, 0.18, curve(WIDTH, -0.08) + 0.004],
+      [0.39, 0.18, curve(WIDTH, 0.39) + 0.004],
+      [0.39, curve(BELT, 0.39) + 0.01, curve(WIDTH, 0.39) * 0.85],
+      [-0.08, curve(BELT, -0.08) + 0.01, curve(WIDTH, -0.08) * 0.85],
+    ];
+    items.push({
+      depth: Q(cavity).reduce((s, p) => s + p.depth, 0) / 4 + 0.05,
+      draw: () => {
+        fillPoly(ctx, Q(cavity), "#0b1215", true);
+        // Driver seat bolster & backrest peeking from inside
+        fillPoly(
+          ctx,
+          Q([
+            [-0.06, 0.22, 0.28],
+            [0.14, 0.22, 0.28],
+            [0.12, 0.31, 0.26],
+            [-0.07, 0.31, 0.26],
+          ]),
+          "#1c2428"
+        );
+        fillPoly(
+          ctx,
+          Q([
+            [-0.07, 0.28, 0.25],
+            [0.01, 0.28, 0.25],
+            [-0.02, 0.49, 0.22],
+            [-0.09, 0.49, 0.22],
+          ]),
+          "#222b30"
+        );
+      },
+    });
+
+    // Swinging door panel (multi-strip for curved beltline)
+    const doorSteps = 6;
+    for (let i = 0; i < doorSteps; i++) {
+      const xa = -0.09 + (0.49 * i) / doorSteps;
+      const xb = -0.09 + (0.49 * (i + 1)) / doorSteps;
+      const wa = curve(WIDTH, xa);
+      const wb = curve(WIDTH, xb);
+      const ba = curve(BELT, xa);
+      const bb = curve(BELT, xb);
+      const outer = [
+        doorPt([xa, 0.17, wa]),
+        doorPt([xb, 0.17, wb]),
+        doorPt([xb, bb + 0.01, wb * 0.82]),
+        doorPt([xa, ba + 0.01, wa * 0.82]),
+      ];
+      const inner = [
+        doorPt([xa, 0.185, wa - 0.035]),
+        doorPt([xb, 0.185, wb - 0.035]),
+        doorPt([xb, bb, wb * 0.82 - 0.03]),
+        doorPt([xa, ba, wa * 0.82 - 0.03]),
+      ];
+      const doorNormal = rotate([sinD, 0.15, cosD], yaw);
+      const outerPts = Q(outer);
+      const innerPts = Q(inner);
+      const dDepth = outerPts.reduce((s, p) => s + p.depth, 0) / 4 + 0.22;
+      items.push({
+        depth: dDepth,
+        draw: () => {
+          fillPoly(ctx, innerPts, "#161d21", true);
+          fillPoly(ctx, outerPts, paintColor(doorNormal), true);
+          // Door window frame (B-pillar edge + top rail)
+          const ca = cabinSection(xa);
+          const cb = cabinSection(xb);
+          const frameTopA = doorPt(ca[5]);
+          const frameTopB = doorPt(cb[5]);
+          const beltA = doorPt([xa, ba + 0.01, wa * 0.82]);
+          const beltB = doorPt([xb, bb + 0.01, wb * 0.82]);
+          fillPoly(ctx, Q([beltA, beltB, frameTopB, frameTopA]), "rgba(24,52,60,0.42)");
+          line(ctx, Q([frameTopA, frameTopB]), paintColor(doorNormal), Math.max(1.5, size * 0.022));
+          line(ctx, Q([beltA, beltB]), CHROME, Math.max(0.8, size * 0.009));
+          if (i === 0) {
+            line(ctx, Q([beltA, frameTopA]), "#0a1013", Math.max(1.8, size * 0.025));
+          }
+          if (i === 4) {
+            // Chrome handle & side mirror on the open door
+            line(
+              ctx,
+              Q([doorPt([0.19, 0.355, curve(WIDTH, 0.19) * 1.02]), doorPt([0.3, 0.355, curve(WIDTH, 0.3) * 1.02])]),
+              CHROME,
+              Math.max(1.2, size * 0.016)
+            );
+            const dm = [
+              [0.34, 0.43, 0.43],
+              [0.34, 0.475, 0.54],
+              [0.45, 0.472, 0.53],
+              [0.47, 0.425, 0.43],
+            ].map((p) => doorPt(p));
+            fillPoly(ctx, Q(dm), paintColor(rotate(norm([0, 0.6, 1]), yaw + theta)));
+          }
+        },
+      });
+    }
+  }
 
   // End caps
   const rear = bodySection(-1.14);
@@ -398,9 +514,10 @@ export function drawCar3D(ctx, state) {
     const w = (px) => curve(WIDTH, px);
     const belt = (px) => curve(BELT, px);
 
+    const hideOpenDoor = side === 1 && doorSwing > 0.01;
     const dlo = [
-      ...along(-0.54, 0.46, (px) => cabinSection(px)[side < 0 ? 0 : 6]),
-      ...along(0.46, -0.54, (px) => cabinSection(px)[side < 0 ? 1 : 5]),
+      ...along(-0.54, hideOpenDoor ? -0.1 : 0.46, (px) => cabinSection(px)[side < 0 ? 0 : 6]),
+      ...along(hideOpenDoor ? -0.1 : 0.46, -0.54, (px) => cabinSection(px)[side < 0 ? 1 : 5]),
     ];
     path(ctx, Q(dlo));
     ctx.strokeStyle = CHROME;
@@ -413,11 +530,14 @@ export function drawCar3D(ctx, state) {
       line(ctx, Q([[sx, belt(sx) - 0.02, side * w(sx)], [sx - 0.01, 0.17, side * w(sx)]]), "rgba(0,8,10,0.6)", 1);
     }
     for (const hx of [-0.3, 0.19]) {
+      if (hideOpenDoor && hx > 0) continue;
       line(ctx, Q([[hx, 0.355, side * w(hx) * 1.02], [hx + 0.11, 0.355, side * w(hx + 0.11) * 1.02]]), CHROME, Math.max(1.2, size * 0.016));
     }
-    const m = [[0.34, 0.43, 0.43], [0.34, 0.475, 0.54], [0.45, 0.472, 0.53], [0.47, 0.425, 0.43]].map(([a, b, d]) => [a, b, d * side]);
-    fillPoly(ctx, Q(m), paintColor(rotate(norm([0, 0.6, side]), yaw)));
-    line(ctx, Q([m[1], m[2]]), CHROME, 1);
+    if (!hideOpenDoor) {
+      const m = [[0.34, 0.43, 0.43], [0.34, 0.475, 0.54], [0.45, 0.472, 0.53], [0.47, 0.425, 0.43]].map(([a, b, d]) => [a, b, d * side]);
+      fillPoly(ctx, Q(m), paintColor(rotate(norm([0, 0.6, side]), yaw)));
+      line(ctx, Q([m[1], m[2]]), CHROME, 1);
+    }
   }
 
   const onEnd = (ex, list) => Q(list.map(([ly, lz]) => [ex, ly, lz]));
