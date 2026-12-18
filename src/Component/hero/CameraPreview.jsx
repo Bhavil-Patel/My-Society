@@ -20,7 +20,7 @@ export const CameraPreview = forwardRef(function CameraPreview(
   return (
     <div
       ref={ref}
-      className="pointer-events-none fixed inset-x-3 bottom-3 z-20 mx-auto w-[min(94vw,380px)] opacity-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:mx-0 sm:w-[min(46vw,350px)] lg:inset-y-0 lg:right-6 lg:my-auto lg:h-fit lg:w-[min(32vw,390px)] xl:right-14"
+      className="pointer-events-none absolute inset-x-3 bottom-3 z-20 mx-auto w-[min(94vw,380px)] opacity-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:mx-0 sm:w-[min(46vw,350px)] lg:inset-y-0 lg:right-6 lg:my-auto lg:h-fit lg:w-[min(32vw,390px)] xl:right-14"
       aria-live="polite"
     >
       <div className="overflow-hidden rounded-2xl border border-[#0fa3a8]/45 bg-[#021516]/90 p-2.5 text-white shadow-[0_24px_60px_rgba(2,21,22,0.55)] backdrop-blur-xl sm:p-3.5">

@@ -671,6 +671,38 @@ export function useGateDrive({
         renderCanvas();
         window.addEventListener("resize", syncAll);
         let observer;
+        let leavingHeroUntil = 0;
+        let leavingHeroTimer = null;
+        let wasScrolledPastHero = window.scrollY > 8;
+        let scrollUpCooldownUntil = 0;
+
+        const clearLeavingHero = () => {
+            leavingHeroUntil = 0;
+            if (leavingHeroTimer) {
+                clearTimeout(leavingHeroTimer);
+                leavingHeroTimer = null;
+            }
+        };
+
+        const handleWindowScroll = () => {
+            if (!observer) return;
+            if (window.scrollY > 8) {
+                clearLeavingHero();
+                wasScrolledPastHero = true;
+                if (observer.isEnabled) observer.disable();
+            } else if (performance.now() >= leavingHeroUntil) {
+                clearLeavingHero();
+                if (wasScrolledPastHero) {
+                    wasScrolledPastHero = false;
+                    scrollUpCooldownUntil = performance.now() + 650;
+                    if (window.scrollY > 0) {
+                        window.scrollTo({ top: 0, behavior: "auto" });
+                    }
+                }
+                if (!observer.isEnabled) observer.enable();
+            }
+        };
+        window.addEventListener("scroll", handleWindowScroll, { passive: true });
         let homeScrollUnlockAt = 0;
         let homeScrollTimer = null;
 
@@ -714,7 +746,6 @@ export function useGateDrive({
             let lastPhase = "idle";
             let lastLogAdded = false;
             let lastMobileStep = "home";
-            let scrollUpCooldownUntil = 0;
 
             const armHomeScrollGate = (delayMs = 2000) => {
                 if (homeScrollTimer) clearTimeout(homeScrollTimer);
@@ -2056,10 +2087,32 @@ export function useGateDrive({
                         serviceEntryTl.progress(1).pause();
                         serviceHandoverTl.timeScale(1).play(0);
                     }
+                } else if (
+                    (roleRef.current === "resident" && stage === 3 && !guardScanTl.isActive() && guardScanTl.progress() >= 1) ||
+                    (roleRef.current === "service-partner" && stage === 4 && !serviceHandoverTl.isActive() && serviceHandoverTl.progress() >= 1) ||
+                    (roleRef.current === "visitor" && stage === 4 && !visitorApprovedTl.isActive() && visitorApprovedTl.progress() >= 1)
+                ) {
+                    leavingHeroUntil = performance.now() + 1200;
+                    if (leavingHeroTimer) clearTimeout(leavingHeroTimer);
+                    leavingHeroTimer = setTimeout(() => {
+                        leavingHeroTimer = null;
+                        if (window.scrollY <= 8 && observer && !observer.isEnabled) {
+                            leavingHeroUntil = 0;
+                            observer.enable();
+                        }
+                    }, 1250);
+                    observer?.disable();
+                    const communityEl = document.getElementById("community");
+                    if (communityEl) {
+                        communityEl.scrollIntoView({ behavior: "smooth" });
+                    } else {
+                        window.scrollTo({ top: rootRef.current?.offsetHeight || window.innerHeight, behavior: "smooth" });
+                    }
                 }
             };
 
             const handleScrollUp = () => {
+                if (performance.now() < scrollUpCooldownUntil) return;
                 if (stage === 4) {
                     stage = 3;
                     activeStage = 2;
@@ -2107,11 +2160,28 @@ export function useGateDrive({
                 wheelSpeed: -1,
                 tolerance: 10,
                 preventDefault: true,
+                ignoreCheck: (event) => {
+                    let el = event?.target;
+                    while (el && el !== document.body && el !== document.documentElement) {
+                        if (el instanceof HTMLElement) {
+                            const overflowY = window.getComputedStyle(el).overflowY;
+                            if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight + 1) {
+                                return true;
+                            }
+                        }
+                        el = el.parentElement;
+                    }
+                    return false;
+                },
                 onUp: handleScrollDown,
                 onDown: handleScrollUp,
             });
+            handleWindowScroll();
 
             restartRef.current = (nextRole) => {
+                clearLeavingHero();
+                wasScrolledPastHero = false;
+                observer?.enable();
                 if (typeof nextRole === "string") {
                     roleRef.current = nextRole;
                 }
@@ -2210,8 +2280,10 @@ export function useGateDrive({
 
         return () => {
             restartRef.current = null;
+            clearLeavingHero();
             clearHomeScrollGate();
             window.removeEventListener("resize", syncAll);
+            window.removeEventListener("scroll", handleWindowScroll);
             observer?.kill();
             gCtx.revert();
         };

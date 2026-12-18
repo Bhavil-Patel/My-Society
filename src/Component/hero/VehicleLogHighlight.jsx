@@ -13,7 +13,7 @@ export const VehicleLogHighlight = forwardRef(function VehicleLogHighlight(
   return (
     <div
       ref={ref}
-      className="pointer-events-none fixed inset-x-3 top-[68px] z-20 mx-auto w-[min(94vw,380px)] opacity-0 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-4 sm:mx-0 sm:w-[min(45vw,320px)] lg:inset-y-0 lg:left-6 lg:my-auto lg:h-fit lg:w-[min(28vw,340px)] xl:left-14"
+      className="pointer-events-none absolute inset-x-3 top-[68px] z-20 mx-auto w-[min(94vw,380px)] opacity-0 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-4 sm:mx-0 sm:w-[min(45vw,320px)] lg:inset-y-0 lg:left-6 lg:my-auto lg:h-fit lg:w-[min(28vw,340px)] xl:left-14"
       aria-live="polite"
     >
       <div className="overflow-hidden rounded-2xl border border-[#8ff3e4]/40 bg-[#021516]/90 p-3 text-white shadow-[0_24px_60px_rgba(2,21,22,0.55)] backdrop-blur-xl sm:p-4 lg:p-5">

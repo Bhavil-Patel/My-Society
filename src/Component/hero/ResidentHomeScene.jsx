@@ -109,7 +109,7 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
   return (
     <div
       ref={ref}
-      className="pointer-events-none fixed inset-0 z-50 overflow-hidden bg-[#efe6d8] opacity-0"
+      className="pointer-events-none absolute inset-0 z-50 overflow-hidden bg-[#efe6d8] opacity-0"
       aria-hidden={!notified}
     >
       <style>{`

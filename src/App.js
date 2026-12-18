@@ -5,6 +5,7 @@ import Strip from './Component/Common/Strip';
 import WhatsAppFloat from './Component/Common/WhatsAppFloat';
 import LandingPage from './Component/Intro/LandingPage';
 import Hero from './Component/Hero/Hero';
+import Community from './Component/Community';
 
 function App() {
   const [heroScrolled, setHeroScrolled] = useState(false);
@@ -14,6 +15,7 @@ function App() {
       <Navbar forceScrolled={heroScrolled} />
       <main>
         <Hero onScrollStateChange={setHeroScrolled} />
+        <Community />
       </main>
       <WhatsAppFloat />
       <Strip />
