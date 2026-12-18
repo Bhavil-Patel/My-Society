@@ -371,6 +371,7 @@ export function drawPhone3D(ctx, {
   y,
   yaw = -Math.PI * 0.42,
   scale = 1,
+  tilt = 0,
   notified = false,
   pulsePhase = 0,
   vibratePhase = 0,
@@ -383,7 +384,16 @@ export function drawPhone3D(ctx, {
   const vibX = x + vibAmp * 2.4 * scale;
   const vibYaw = yaw + vibAmp * 0.028;
 
-  const P = (lx, ly, lz) => project(lx, ly, lz, vibYaw, vibX, y, size);
+  const tiltAngle = tilt * 1.02;
+  const cosT = Math.cos(tiltAngle);
+  const sinT = Math.sin(tiltAngle);
+  const P = (lx, ly, lz) => {
+    if (!tiltAngle) return project(lx, ly, lz, vibYaw, vibX, y, size);
+    const dy = ly - 0.016;
+    const ty = 0.016 + dy * cosT - lz * sinT;
+    const tz = dy * sinT + lz * cosT;
+    return project(lx, ty, tz, vibYaw, vibX, y, size);
+  };
   const quad = (x0, x1, y0, z0, z1 = -z0) => {
     const za = Math.min(z0, z1);
     const zb = Math.max(z0, z1);
@@ -414,11 +424,17 @@ export function drawPhone3D(ctx, {
   }
 
   ctx.lineJoin = "round";
-  fillPoly(ctx, quad(-0.16, 0.175, 0, -0.265, 0.265), "rgba(6, 10, 14, 0.32)", "rgba(6, 10, 14, 0.16)", 4 * scale);
-  fillPoly(ctx, quad(-0.146, 0.154, 0, -0.248, 0.248), "rgba(4, 8, 12, 0.52)", "rgba(4, 8, 12, 0.36)", 1.5 * scale);
+  if (tilt < 0.15) {
+    fillPoly(ctx, quad(-0.16, 0.175, 0, -0.265, 0.265), "rgba(6, 10, 14, 0.32)", "rgba(6, 10, 14, 0.16)", 4 * scale);
+    fillPoly(ctx, quad(-0.146, 0.154, 0, -0.248, 0.248), "rgba(4, 8, 12, 0.52)", "rgba(4, 8, 12, 0.36)", 1.5 * scale);
+  }
 
   // Titanium/graphite phone chassis
-  drawBox3D(ctx, P, vibYaw, -0.142, 0.142, 0, 0.03, -0.242, 0.242, [34, 38, 46], 0.012, size, 0.1);
+  if (tilt < 0.15) {
+    drawBox3D(ctx, P, vibYaw, -0.142, 0.142, 0, 0.03, -0.242, 0.242, [34, 38, 46], 0.012, size, 0.1);
+  } else {
+    fillPoly(ctx, quad(-0.142, 0.142, 0.016, -0.242, 0.242), "#22262e", "#111317", 1.8 * scale);
+  }
 
   // OLED screen surface
   const screenPts = quad(-0.124, 0.124, 0.032, -0.22, 0.22);
@@ -1041,7 +1057,7 @@ function drawCoffeeTable(ctx, k, cx, cy, s) {
 
 /** Full-screen 3D Living Room scene. Pass time (seconds) to animate. */
 export function drawResidentHome3D(ctx, wCss, hCss, {
-  notified = false, pulsePhase = 0, vibratePhase = 0, time = 0,
+  notified = false, pulsePhase = 0, vibratePhase = 0, phoneAction = 0, time = 0,
 } = {}) {
   const cached = getStatic(ctx, wCss, hCss);
   if (cached) ctx.drawImage(cached, 0, 0, wCss, hCss);
@@ -1079,24 +1095,45 @@ export function drawResidentHome3D(ctx, wCss, hCss, {
 
   drawSofa3D(ctx, { x: sofaX, y: sofaY, yaw: sofaYaw, scale: sofaScale });
 
-  // Man seated naturally on the center-left cushion
-  const manPos = project(0.05, 0, 0.52, sofaYaw, sofaX, sofaY, 140 * sofaScale);
+  // Man seated naturally on the center cushion, phone resting beside him within arm's reach
+  const manPos = project(0.05, 0, 0.42, sofaYaw, sofaX, sofaY, 140 * sofaScale);
+  const manScale = 1.16 * s;
+  const manSize = 140 * manScale;
+  const seat = project(0.14, 0.422, -0.18, sofaYaw, sofaX, sofaY, 140 * sofaScale);
+  const phoneTarget = {
+    ux: (seat.sx - manPos.sx) / manSize,
+    uy: (manPos.sy - seat.sy) / (COS_P * manSize),
+  };
+
   drawResidentMan3D(ctx, {
     x: manPos.sx,
     y: manPos.sy,
     yaw: sofaYaw + 0.05,
-    scale: 1.16 * s,
+    scale: manScale,
     pose: "seated",
     headTurn: notified ? 1 : 0,
+    phoneAction,
+    phoneTarget,
     time,
   });
 
-  // Phone resting on the center-right seat cushion (cushion top is at ly = 0.42)
-  const seat = project(0.14, 0.422, -0.52, sofaYaw, sofaX, sofaY, 140 * sofaScale);
+  // Phone rests on cushion until hand reaches it (0.34), then follows hand arc up to viewing pose
+  const smooth01 = (v) => {
+    const t = clamp(v, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const liftT = smooth01((phoneAction - 0.34) / 0.36);
+  const tapT = phoneAction > 0.76 ? Math.sin(clamp((phoneAction - 0.76) / 0.2, 0, 1) * Math.PI) : 0;
+  const holdUx = 0.38;
+  const holdUy = 0.94 - tapT * 0.018;
+  const phoneUx = lerp(phoneTarget.ux, holdUx, liftT);
+  const phoneUy = lerp(phoneTarget.uy, holdUy, liftT) + Math.sin(liftT * Math.PI) * 0.06;
+
   drawPhone3D(ctx, {
-    x: seat.sx,
-    y: seat.sy,
-    yaw: sofaYaw - 0.16,
+    x: manPos.sx + phoneUx * manSize,
+    y: manPos.sy - phoneUy * COS_P * manSize,
+    yaw: lerp(sofaYaw - 0.16, sofaYaw + 0.22, liftT),
+    tilt: liftT,
     scale: 0.88 * s,
     notified,
     pulsePhase,

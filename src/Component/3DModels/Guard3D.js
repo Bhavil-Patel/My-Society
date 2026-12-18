@@ -186,6 +186,7 @@ export function drawGuard3D(ctx, state) {
     walkBlend: walkInput = 1,
     opacity = 1,
     photo = 0,
+    phoneFlash = true,
     scanTarget = null,
     carryParcel = 0,
     receiveParcel = 0,
@@ -472,7 +473,7 @@ export function drawGuard3D(ctx, state) {
   if (hasPhone && !behind) drawPhone(ctx, P, phoneAt, front);
 
   // Mobile plate scan beam while phone is raised
-  const scan = active ? ease(photo, 0.42, 0.5) * (1 - ease(photo, 0.72, 0.78)) : 0;
+  const scan = active && phoneFlash ? ease(photo, 0.42, 0.5) * (1 - ease(photo, 0.72, 0.78)) : 0;
   if (scan > 0.01 && scanTarget) {
     const f = P(phoneAt[0] + 0.01, phoneAt[1] + 0.02, phoneAt[2]);
     const tx = scanTarget.x;
@@ -509,7 +510,7 @@ export function drawGuard3D(ctx, state) {
   }
 
   // Camera flash
-  const flash = active ? ease(photo, 0.58, 0.6) * (1 - ease(photo, 0.6, 0.68)) : 0;
+  const flash = active && phoneFlash ? ease(photo, 0.58, 0.6) * (1 - ease(photo, 0.6, 0.68)) : 0;
   if (flash > 0) {
     const f = P(phoneAt[0] + 0.01, phoneAt[1] + 0.02, phoneAt[2]);
     const g = ctx.createRadialGradient(f.sx, f.sy, 0, f.sx, f.sy, size * 0.22);

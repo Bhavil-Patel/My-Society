@@ -1,6 +1,7 @@
-import { forwardRef, useEffect, useRef } from "react";
-import { ChevronDown, Lock, Wifi } from "lucide-react";
+import { forwardRef, useEffect, useRef, useState } from "react";
+import { CheckCircle2, ChevronDown, Lock, Wifi } from "lucide-react";
 import { drawResidentHome3D } from "../3DModels/ResidentHome3D";
+import { VisitorPortrait } from "./VisitorScreens";
 
 function SocietyHomeIcon({ className = "h-4 w-4" }) {
   return (
@@ -24,6 +25,15 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
   ref
 ) {
   const canvasRef = useRef(null);
+  const [visitorPhase, setVisitorPhase] = useState({ seconds: 115, pressing: false, allowed: false });
+
+  useEffect(() => {
+    if (!notified || selectedRole !== "visitor") {
+      setVisitorPhase({ seconds: 115, pressing: false, allowed: false });
+      return;
+    }
+    setVisitorPhase({ seconds: 115, pressing: false, allowed: false });
+  }, [notified, selectedRole]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -32,10 +42,33 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
 
     let rafId = 0;
     const start = performance.now();
+    let lastSec = 115;
+    let lastPress = false;
+    let lastAllow = false;
 
     const drawFrame = (now) => {
       const wCss = canvas.clientWidth;
       const hCss = canvas.clientHeight;
+      const elapsed = notified ? (now - start) / 1000 : 0;
+
+      // For visitor role: reach (0.5..1.28s), lift to view (1.28..2.11s), tap Allow (2.25..2.70s)
+      const phoneAction =
+        notified && selectedRole === "visitor"
+          ? Math.min(1, Math.max(0, (elapsed - 0.5) / 2.3))
+          : 0;
+
+      if (notified && selectedRole === "visitor") {
+        const sec = Math.max(112, 115 - Math.floor(elapsed));
+        const pressing = elapsed >= 2.25 && elapsed < 2.65;
+        const allowed = elapsed >= 2.65;
+        if (sec !== lastSec || pressing !== lastPress || allowed !== lastAllow) {
+          lastSec = sec;
+          lastPress = pressing;
+          lastAllow = allowed;
+          setVisitorPhase({ seconds: sec, pressing, allowed });
+        }
+      }
+
       if (wCss && hCss) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const w = Math.round(wCss * dpr);
@@ -47,14 +80,14 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, wCss, hCss);
 
-        const elapsed = notified ? (now - start) / 1000 : 0;
-        // Single notification for Service partner: pulse & vibrate once, then settle
+        // Single notification: pulse & vibrate once, then settle
         const pulsePhase = notified ? Math.min(1, elapsed / 0.9) : 0;
         const vibratePhase = notified && elapsed < 0.65 ? elapsed / 0.65 : 0;
         drawResidentHome3D(ctx, wCss, hCss, {
           notified,
           pulsePhase,
           vibratePhase,
+          phoneAction,
           time: elapsed,
         });
       }
@@ -115,7 +148,71 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
                 : "none",
             }}
           >
-            {/* Lock Screen */}
+            {/* Screen */}
+            {selectedRole === "visitor" ? (
+              <div className="relative flex h-[min(56dvh,400px)] flex-col overflow-hidden rounded-[1.55rem] bg-[#0a0b0c] text-slate-900 sm:h-[490px]">
+                {/* Android Status Bar */}
+                <div className="relative z-20 flex items-center justify-between px-4 pt-2 pb-1 text-[10px] font-semibold text-white/90">
+                  <span>1:55</span>
+                  <span className="pointer-events-none absolute top-2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#0b191c] ring-1 ring-white/10" />
+                  <div className="flex items-center gap-1.5">
+                    <Wifi className="h-3 w-3" />
+                    <span className="rounded-sm border border-current px-1 text-[8px] leading-tight">
+                      11%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Centered Visitor Approval Modal */}
+                <div className="flex flex-1 items-center justify-center px-4 pb-4">
+                  <div className="w-full rounded-[24px] bg-white px-4 py-5 text-center shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+                    <div className="text-[11px] font-semibold text-[#78350f]">
+                      At Main Gate for A-101
+                    </div>
+
+                    <VisitorPortrait className="mx-auto mt-3 h-24 w-24 rounded-2xl border border-slate-100 shadow-sm sm:h-28 sm:w-28" />
+
+                    <div className="mt-3 text-base font-extrabold tracking-tight text-slate-900">
+                      Nakul Sharma
+                    </div>
+                    <div className="text-[11px] font-medium text-slate-500">
+                      Guest
+                    </div>
+
+                    <div className="mt-2.5 text-xl font-extrabold tracking-tight text-[#78350f] tabular-nums">
+                      {`${String(Math.floor(visitorPhase.seconds / 60)).padStart(2, "0")}:${String(visitorPhase.seconds % 60).padStart(2, "0")}`}
+                    </div>
+
+                    {visitorPhase.allowed ? (
+                      <div className="mt-3.5 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 py-2.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Allowed
+                      </div>
+                    ) : (
+                      <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+                        <div className="rounded-xl bg-[#dc2626] py-2 text-xs font-bold text-white shadow-sm">
+                          Deny
+                        </div>
+                        <div
+                          className={`rounded-xl bg-[#007a74] py-2 text-xs font-bold text-white shadow-sm transition-transform duration-150 ${
+                            visitorPhase.pressing
+                              ? "scale-95 ring-4 ring-[#8ff3e4]/60"
+                              : ""
+                          }`}
+                        >
+                          Allow
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mt-3 text-[11px] font-medium text-slate-500">
+                      Later
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+            /* Lock Screen */
             <div className="relative flex h-[min(56dvh,400px)] flex-col overflow-hidden rounded-[1.55rem] bg-[#111010] text-white sm:h-[490px]">
               {/* Moody Bokeh Wallpaper */}
               <div
@@ -192,6 +289,7 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
                 </span>
               </div>
             </div>
+            )}
           </div>
         </div>
       </div>

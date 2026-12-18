@@ -137,6 +137,31 @@ function drawVectorHand(ctx, V, size, dir, scale, wx, wy, rotRad, style, skinPal
   const u = size * 0.01;
   const isKnee = style === "kneeDrape";
 
+  if (style === "gripPhone") {
+    // Side/3-quarter gripping hand: palm behind phone, thumb & curled fingers on edges
+    ctx.fillStyle = skinBase;
+    ctx.beginPath();
+    ctx.roundRect(-3.6 * u, -3.2 * u, 7.2 * u, 8.2 * u, 2.8 * u);
+    ctx.fill();
+
+    // Curled fingers wrapping the right edge
+    ctx.fillStyle = skinShadow;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.roundRect(1.8 * u, (-1.5 + i * 2.1) * u, 3.0 * u, 1.6 * u, 0.8 * u);
+      ctx.fill();
+    }
+
+    // Thumb poised on the front/screen side
+    ctx.fillStyle = skinBase;
+    ctx.beginPath();
+    ctx.roundRect(-4.6 * u, -1.2 * u, 3.4 * u, 4.4 * u, 1.4 * u);
+    ctx.fill();
+
+    ctx.restore();
+    return;
+  }
+
   // Seamless wrist-to-palm bridge (extends -2.6u up into forearm)
   ctx.fillStyle = skinBase;
   ctx.beginPath();
@@ -400,6 +425,8 @@ export function drawResidentMan3D(ctx, {
   scale = 1,
   pose = "seated",
   headTurn = 0,
+  phoneAction = 0,
+  phoneTarget = null,
   time = 0,
   shadow = false,
   shirtPal = ["#518ba8", "#3f7894", "#29566d"],
@@ -627,33 +654,101 @@ export function drawResidentMan3D(ctx, {
       ctx.lineTo(v(0.12, 0.94 + breathe).x, v(0.12, 0.94 + breathe).y);
     });
 
-    // 4. Right arm (fuller, smoother curve over knee directly into wrist — zero gap)
-    fillShape(ctx, V, skinPal[1], (v) => {
-      const shTop = v(0.20, 0.975 + breathe);
-      const elbTop = v(0.38, 0.965 + breathe);
-      const wrOut = v(0.45, 0.82 + breathe);
-      const wrIn = v(0.365, 0.81 + breathe);
-      const elbIn = v(0.32, 0.885 + breathe);
-      const shBot = v(0.20, 0.865 + breathe);
+    // 4. Right arm (2-bone IK reach -> pickup -> hold & tap phone)
+    const smooth01 = (v) => {
+      const k = clamp(v, 0, 1);
+      return k * k * (3 - 2 * k);
+    };
+    const reachT = smooth01(phoneAction / 0.34);
+    const liftT = smooth01((phoneAction - 0.34) / 0.36);
+    const tapT = phoneAction > 0.76 ? Math.sin(clamp((phoneAction - 0.76) / 0.2, 0, 1) * Math.PI) : 0;
 
-      ctx.moveTo(shTop.x, shTop.y);
-      ctx.quadraticCurveTo(v(0.31, 0.99 + breathe).x, v(0.31, 0.99 + breathe).y, elbTop.x, elbTop.y);
-      ctx.quadraticCurveTo(v(0.45, 0.93 + breathe).x, v(0.45, 0.93 + breathe).y, wrOut.x, wrOut.y);
-      ctx.lineTo(wrIn.x, wrIn.y);
-      ctx.quadraticCurveTo(v(0.36, 0.87 + breathe).x, v(0.36, 0.87 + breathe).y, elbIn.x, elbIn.y);
-      ctx.lineTo(shBot.x, shBot.y);
-    });
-    // Underside shadow on right upper arm
-    fillShape(ctx, V, skinPal[2], (v) => {
-      const a = v(0.20, 0.895 + breathe);
-      const b = v(0.33, 0.905 + breathe);
-      const c = v(0.32, 0.875 + breathe);
-      const d = v(0.20, 0.865 + breathe);
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.lineTo(c.x, c.y);
-      ctx.lineTo(d.x, d.y);
-    });
+    // Cushion phone target in man's local (ux, uy) coordinates
+    const targetUx = phoneTarget ? phoneTarget.ux : 0.92;
+    const targetUy = phoneTarget ? phoneTarget.uy : 0.48;
+
+    // Wrist trajectory: knee (0.405, 0.835) -> cushion phone -> viewing pose (0.38, 0.94)
+    const restWr = [0.405, 0.835];
+    const holdWr = [0.38, 0.94 - tapT * 0.018];
+    const armWrX = lerp(lerp(restWr[0], targetUx, reachT), holdWr[0], liftT);
+    const armWrY = lerp(lerp(restWr[1], targetUy, reachT), holdWr[1], liftT) + Math.sin(liftT * Math.PI) * 0.06;
+
+    // Shoulder subtly leans toward the phone during reach, then settles back
+    const leanAmt = Math.sin(reachT * Math.PI * 0.5) * (1 - liftT * 0.85);
+    const shX = 0.20 + leanAmt * 0.05;
+    const shY = 0.92 - leanAmt * 0.03 + breathe;
+
+    // 2-bone IK for natural upper arm & forearm proportions (clamped so forearm never stretches)
+    const L1 = 0.30;
+    const L2 = 0.29;
+    const dxRaw = armWrX - shX;
+    const dyRaw = (armWrY + breathe) - shY;
+    const rawDist = Math.hypot(dxRaw, dyRaw) || 0.001;
+    const dist = clamp(rawDist, 0.08, L1 + L2 - 0.005);
+    const clampedWrX = shX + (dxRaw / rawDist) * dist;
+    const clampedWrY = shY + (dyRaw / rawDist) * dist;
+    const baseAngle = Math.atan2(dyRaw, dxRaw);
+    const cosA = clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+    // Elbow stays outward/above while reaching down, then drops naturally below while holding phone
+    const bendSign = lerp(0.75, -0.95, liftT);
+    const elbAngle = baseAngle + Math.acos(cosA) * bendSign;
+    const armElbX = shX + Math.cos(elbAngle) * L1;
+    const armElbY = shY + Math.sin(elbAngle) * L1;
+
+    // Draw upper arm + forearm as smooth tapered capsule shapes
+    const drawArmSeg = (ax, ay, bx, by, rA, rB) => {
+      const ang = Math.atan2(by - ay, bx - ax);
+      const nx = -Math.sin(ang);
+      const ny = Math.cos(ang);
+      fillShape(ctx, V, skinPal[1], (v) => {
+        const p1 = v(ax + nx * rA, ay + ny * rA);
+        const p2 = v(bx + nx * rB, by + ny * rB);
+        const p3 = v(bx - nx * rB, by - ny * rB);
+        const p4 = v(ax - nx * rA, ay - ny * rA);
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.lineTo(p3.x, p3.y);
+        ctx.lineTo(p4.x, p4.y);
+      });
+      // Elbow joint circle for seamless bend
+      const jc = V(bx, by);
+      ctx.fillStyle = skinPal[1];
+      ctx.beginPath();
+      ctx.arc(jc.x, jc.y, rB * size, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    if (phoneAction <= 0.01) {
+      fillShape(ctx, V, skinPal[1], (v) => {
+        const shTop = v(0.20, 0.975 + breathe);
+        const elbTop = v(0.38, 0.965 + breathe);
+        const wrOut = v(0.45, 0.82 + breathe);
+        const wrIn = v(0.365, 0.81 + breathe);
+        const elbIn = v(0.32, 0.885 + breathe);
+        const shBot = v(0.20, 0.865 + breathe);
+
+        ctx.moveTo(shTop.x, shTop.y);
+        ctx.quadraticCurveTo(v(0.31, 0.99 + breathe).x, v(0.31, 0.99 + breathe).y, elbTop.x, elbTop.y);
+        ctx.quadraticCurveTo(v(0.45, 0.93 + breathe).x, v(0.45, 0.93 + breathe).y, wrOut.x, wrOut.y);
+        ctx.lineTo(wrIn.x, wrIn.y);
+        ctx.quadraticCurveTo(v(0.36, 0.87 + breathe).x, v(0.36, 0.87 + breathe).y, elbIn.x, elbIn.y);
+        ctx.lineTo(shBot.x, shBot.y);
+      });
+      // Underside shadow on right upper arm
+      fillShape(ctx, V, skinPal[2], (v) => {
+        const a = v(0.20, 0.895 + breathe);
+        const b = v(0.33, 0.905 + breathe);
+        const c = v(0.32, 0.875 + breathe);
+        const d = v(0.20, 0.865 + breathe);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(c.x, c.y);
+        ctx.lineTo(d.x, d.y);
+      });
+    } else {
+      drawArmSeg(shX, shY, armElbX, armElbY, 0.048, 0.04);
+      drawArmSeg(armElbX, armElbY, clampedWrX, clampedWrY, 0.038, 0.03);
+    }
 
     // 5. Crossed top leg (fuller thigh -> smooth raised knee -> angled shin -> cuff -> sneaker)
     const fBobY = footBob * 0.4;
@@ -728,8 +823,12 @@ export function drawResidentMan3D(ctx, {
       ctx.lineTo(v(0.43, 0.555 + fBobY).x, v(0.43, 0.555 + fBobY).y);
     });
 
-    // 6. Right hand draping seamlessly IN FRONT of the raised knee (zero wrist gap)
-    drawVectorHand(ctx, V, size, dir, scale, 0.405, 0.835 + breathe, 0.06, "kneeDrape", skinPal);
+    // 6. Right hand: kneeDrape at rest, or gripping the phone during pickup & hold
+    const handStyle = phoneAction > 0.25 ? "gripPhone" : "kneeDrape";
+    const handRot = phoneAction > 0.25 ? -0.22 * liftT : 0.06;
+    const handX = phoneAction <= 0.01 ? armWrX : clampedWrX;
+    const handY = phoneAction <= 0.01 ? armWrY + breathe : clampedWrY;
+    drawVectorHand(ctx, V, size, dir, scale, handX, handY, handRot, handStyle, skinPal);
 
     // 7. Shorter sturdy neck + diagonal beard shadow + Head
     fillShape(ctx, V, skinPal[1], (v) => {

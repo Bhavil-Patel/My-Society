@@ -88,6 +88,7 @@ export function useGateDrive({
             walkBlend: 1,
             opacity: 0,
             photo: 0,
+            phoneFlash: true,
             carryParcel: 0,
             receiveParcel: 0,
         };
@@ -449,13 +450,8 @@ export function useGateDrive({
                 return k * k * (3 - 2 * k);
             };
             const isBike = roleRef.current === "service-partner";
-            if (isBike) {
-                // Parcel photo viewfinder: show the 3D delivery person holding the parcel at the gate
-                const zoom = smooth(0.22, 0.56, t);
-                const driverScale = (rect.width / 260) * (1.85 + 0.55 * zoom);
-                const driverX = rect.width * 0.5;
-                const driverY = rect.height * (0.86 + 0.04 * zoom);
-
+            const isVisitor = roleRef.current === "visitor";
+            const drawMobileBackdrop = (roadTopRatio = 0.18) => {
                 const sky = mCtx.createLinearGradient(0, 0, 0, rect.height * 0.48);
                 sky.addColorStop(0, "#07282c");
                 sky.addColorStop(1, "#0f4247");
@@ -470,12 +466,59 @@ export function useGateDrive({
                 road.addColorStop(1, "#182124");
                 mCtx.fillStyle = road;
                 mCtx.beginPath();
-                mCtx.moveTo(rect.width * 0.14, rect.height * 0.46);
-                mCtx.lineTo(rect.width * 0.86, rect.height * 0.46);
+                mCtx.moveTo(rect.width * roadTopRatio, rect.height * 0.46);
+                mCtx.lineTo(rect.width * (1 - roadTopRatio), rect.height * 0.46);
                 mCtx.lineTo(rect.width * 1.12, rect.height);
                 mCtx.lineTo(-rect.width * 0.12, rect.height);
                 mCtx.closePath();
                 mCtx.fill();
+            };
+
+            if (isVisitor && t < 0.5) {
+                // Face recognition viewfinder: center and zoom onto the 3D visitor's face
+                const faceZoom = smooth(0.15, 0.27, t);
+                const driverScale = (rect.width / 260) * (2.35 + 1.45 * faceZoom);
+                const driverX = rect.width * 0.5;
+                const headTargetY = rect.height * 0.44;
+                const driverY = headTargetY + 0.58 * Math.cos(0.24) * 96 * driverScale;
+
+                drawMobileBackdrop(0.14);
+                drawCarDriver3D(mCtx, {
+                    x: driverX,
+                    y: driverY,
+                    yaw: -Math.PI * 0.42,
+                    scale: driverScale,
+                    walkPhase: 0,
+                    walkBlend: 0,
+                    opacity: 1,
+                });
+
+                if (t >= 0.14) {
+                    const alpha = smooth(0.14, 0.2, t);
+                    const matched = t >= 0.25;
+                    const fw = rect.width * (0.34 + 0.06 * faceZoom);
+                    const fh = fw;
+                    const fx = driverX - fw * 0.5;
+                    const fy = headTargetY - fh * 0.5;
+                    mCtx.save();
+                    mCtx.strokeStyle = matched
+                        ? `rgba(16, 185, 129, ${alpha})`
+                        : `rgba(143, 243, 228, ${0.9 * alpha})`;
+                    mCtx.lineWidth = 2;
+                    mCtx.strokeRect(fx, fy, fw, fh);
+                    mCtx.restore();
+                }
+                return;
+            }
+
+            if (isBike) {
+                // Parcel photo viewfinder: show the 3D delivery person holding the parcel at the gate
+                const zoom = smooth(0.22, 0.56, t);
+                const driverScale = (rect.width / 260) * (1.85 + 0.55 * zoom);
+                const driverX = rect.width * 0.5;
+                const driverY = rect.height * (0.86 + 0.04 * zoom);
+
+                drawMobileBackdrop(0.14);
 
                 drawDeliveryDriver3D(mCtx, {
                     x: driverX,
@@ -507,8 +550,8 @@ export function useGateDrive({
                 }
                 return;
             }
-            // Scan portion is 0.28..0.68; zoom from full 3D model onto front number plate
-            const zoom = smooth(0.32, 0.64, t);
+            // Scan portion: 0.59..0.71 for visitor plate scan, 0.32..0.64 for resident
+            const zoom = isVisitor ? smooth(0.59, 0.71, t) : smooth(0.32, 0.64, t);
             const carScale = isBike
                 ? (rect.width / 260) * (1.45 + 2.25 * zoom)
                 : (rect.width / 260) * (1.15 + 1.55 * zoom);
@@ -519,26 +562,7 @@ export function useGateDrive({
                 : rect.height * (0.62 - 0.16 * zoom);
 
             // Sky & gate driveway backdrop
-            const sky = mCtx.createLinearGradient(0, 0, 0, rect.height * 0.48);
-            sky.addColorStop(0, "#07282c");
-            sky.addColorStop(1, "#0f4247");
-            mCtx.fillStyle = sky;
-            mCtx.fillRect(0, 0, rect.width, rect.height * 0.48);
-
-            mCtx.fillStyle = "#16443d";
-            mCtx.fillRect(0, rect.height * 0.46, rect.width, rect.height * 0.54);
-
-            const road = mCtx.createLinearGradient(0, rect.height * 0.45, 0, rect.height);
-            road.addColorStop(0, "#38474b");
-            road.addColorStop(1, "#182124");
-            mCtx.fillStyle = road;
-            mCtx.beginPath();
-            mCtx.moveTo(rect.width * 0.18, rect.height * 0.46);
-            mCtx.lineTo(rect.width * 0.82, rect.height * 0.46);
-            mCtx.lineTo(rect.width * 1.1, rect.height);
-            mCtx.lineTo(-rect.width * 0.1, rect.height);
-            mCtx.closePath();
-            mCtx.fill();
+            drawMobileBackdrop(0.18);
 
             drawVehicle3D(mCtx, {
                 x: carX,
@@ -548,16 +572,18 @@ export function useGateDrive({
                 wheelSpin: 0,
                 brake: 0,
                 headlights: 1,
-                driver: true,
+                driver: !isVisitor,
                 indicator: 0,
                 steer: 0,
                 roll: 0,
             });
 
             // Plate target reticle (locked to exact 3D front plate projection)
-            if (t >= 0.4) {
-                const alpha = smooth(0.4, 0.52, t);
-                const locked = t >= 0.68;
+            const reticleStart = isVisitor ? 0.6 : 0.4;
+            const reticleLocked = isVisitor ? 0.71 : 0.68;
+            if (t >= reticleStart) {
+                const alpha = smooth(reticleStart, reticleStart + 0.08, t);
+                const locked = t >= reticleLocked;
                 const mYaw = -Math.PI * (0.42 + 0.08 * zoom);
                 const PITCH = 0.24;
                 const cosP = Math.cos(PITCH);
@@ -638,7 +664,7 @@ export function useGateDrive({
                 );
             }
             if (previewAnim.t > 0) renderPreviewCanvas();
-            if (mobileAnim.t >= 0.28) renderMobileCanvas();
+            if (mobileAnim.t >= 0.13) renderMobileCanvas();
         };
 
         syncSceneSize();
@@ -690,19 +716,53 @@ export function useGateDrive({
             let lastMobileStep = "home";
             let scrollUpCooldownUntil = 0;
 
-            const armHomeScrollGate = () => {
+            const armHomeScrollGate = (delayMs = 2000) => {
                 if (homeScrollTimer) clearTimeout(homeScrollTimer);
-                homeScrollUnlockAt = performance.now() + 2000;
+                homeScrollUnlockAt = performance.now() + delayMs;
                 setHomeScrollReady(false);
                 homeScrollTimer = setTimeout(() => {
                     homeScrollTimer = null;
-                    if (stage === 3 && roleRef.current === "service-partner") {
+                    if (stage === 3 && (roleRef.current === "service-partner" || roleRef.current === "visitor")) {
                         setHomeScrollReady(true);
                     }
-                }, 2000);
+                }, delayMs);
             };
 
             const syncMobileUI = (t) => {
+                if (roleRef.current === "visitor") {
+                    const stages = [
+                        [0.06, "app"],
+                        [0.13, "visitor-form-empty"],
+                        [0.3, "visitor-face-scan"],
+                        [0.36, "visitor-prefilled"],
+                        [0.52, "visitor-flat-typing"],
+                        [0.58, "visitor-flat-filled"],
+                        [0.74, "visitor-plate-scan"],
+                        [0.78, "visitor-ready"],
+                        [0.855, "visitor-asking"],
+                        [Infinity, "visitor-countdown"],
+                    ];
+                    const step = stages.find(([end]) => t < end)[1];
+                    const progressMap = {
+                        "visitor-form-empty": (t - 0.06) / 0.07,
+                        "visitor-face-scan": (t - 0.13) / 0.17,
+                        "visitor-flat-typing": (t - 0.36) / 0.16,
+                        "visitor-flat-filled": (t - 0.52) / 0.06,
+                        "visitor-plate-scan": (t - 0.58) / 0.16,
+                        "visitor-countdown": (t - 0.855) / 0.145,
+                    };
+                    const scanProgress = Math.min(1, Math.max(0, progressMap[step] ?? 0));
+                    const continuous = step in progressMap;
+                    if (step !== lastMobileStep || continuous) {
+                        const enteredCam =
+                            step !== lastMobileStep &&
+                            (step === "visitor-face-scan" || step === "visitor-plate-scan");
+                        lastMobileStep = step;
+                        setMobileState({ active: t > 0.01, step, scanProgress });
+                        if (enteredCam) requestAnimationFrame(renderMobileCanvas);
+                    }
+                    return;
+                }
                 if (roleRef.current === "service-partner") {
                     const stages = [
                         [0.08, "app"],
@@ -921,8 +981,15 @@ export function useGateDrive({
                     carEnter.p = 0;
                     lastMobileStep = "home";
                     guardState.photo = 0;
+                    guardState.x = 1084;
+                    guardState.y = 616;
                     guardState.yaw = Math.PI * 0.86;
+                    guardState.walkPhase = 0;
+                    guardState.walkBlend = 0;
+                    guardState.opacity = 1;
                     societyState.barrierOpen = 0;
+                    societyState.guardInsideOpacity = 0;
+                    societyState.guardInsideX = -12;
                     Object.assign(carState, getDriveState(1));
                     scrollUpCooldownUntil = performance.now() + 500;
                     setMobileState({ active: false, step: "home", scanProgress: 0 });
@@ -1011,6 +1078,40 @@ export function useGateDrive({
                         },
                     },
                     10.1
+                )
+                .to(
+                    societyState,
+                    { barrierOpen: 0, duration: 0.75, ease: "power2.inOut", onUpdate: renderCanvas },
+                    12.1
+                )
+                .to(
+                    guardState,
+                    { yaw: Math.PI * 2, duration: 0.5, ease: "power2.inOut", onUpdate: renderCanvas },
+                    12.2
+                )
+                .fromTo(
+                    guardState,
+                    { walkBlend: 0 },
+                    { walkBlend: 1, duration: 0.25, ease: "power1.out", immediateRender: false, onUpdate: renderCanvas },
+                    12.45
+                )
+                .fromTo(
+                    guardState,
+                    { x: 1084, y: 616, walkPhase: 0 },
+                    { x: 1138, y: 611, walkPhase: Math.PI * 4, duration: 1.8, ease: "power1.inOut", immediateRender: false, onUpdate: renderCanvas },
+                    12.45
+                )
+                .fromTo(
+                    guardState,
+                    { opacity: 1 },
+                    { opacity: 0, duration: 0.3, ease: "power2.in", immediateRender: false, onUpdate: renderCanvas },
+                    14.0
+                )
+                .fromTo(
+                    societyState,
+                    { guardInsideX: -12, guardInsideOpacity: 0 },
+                    { guardInsideX: 0, guardInsideOpacity: 1, duration: 0.4, ease: "power2.out", immediateRender: false, onUpdate: renderCanvas },
+                    14.05
                 );
 
             // Stage 3 (visitor): Hide computer screen, car driver-side door swings open,
@@ -1049,6 +1150,8 @@ export function useGateDrive({
                 paused: true,
                 onReverseComplete: () => {
                     visitorPath.t = 0;
+                    mobileAnim.t = 0;
+                    lastMobileStep = "home";
                     Object.assign(carState, getDriveState(1), {
                         driver: true,
                         doorOpen: 0,
@@ -1061,8 +1164,18 @@ export function useGateDrive({
                         walkBlend: 0,
                         walkPhase: 0,
                     });
+                    guardState.photo = 0;
                     guardState.yaw = Math.PI * 0.86;
                     scrollUpCooldownUntil = performance.now() + 500;
+                    if (mobileRef?.current) {
+                        gsap.set(mobileRef.current, { opacity: 0, y: 20, scale: 0.92 });
+                    }
+                    if (residentHomeRef?.current) {
+                        gsap.set(residentHomeRef.current, { opacity: 0 });
+                    }
+                    clearHomeScrollGate();
+                    setResidentNotified(false);
+                    setMobileState({ active: false, step: "home", scanProgress: 0 });
                     setAtComputer(true);
                     renderCanvas();
                 },
@@ -1154,6 +1267,311 @@ export function useGateDrive({
                     driverState,
                     { greet: 0.25, duration: 0.55, ease: "power1.inOut", onUpdate: renderCanvas },
                     VISITOR_END + 0.65
+                )
+                .fromTo(
+                    guardState,
+                    { photo: 0 },
+                    { photo: 0.44, duration: 0.8, ease: "none", immediateRender: false, onUpdate: renderCanvas },
+                    VISITOR_END + 0.85
+                )
+                .fromTo(
+                    mobileRef.current,
+                    { opacity: 0, y: 20, scale: 0.92 },
+                    { opacity: 1, y: 0, scale: 1, duration: 0.6, ease: "power3.out", immediateRender: false },
+                    VISITOR_END + 1.15
+                )
+                .fromTo(
+                    mobileAnim,
+                    { t: 0 },
+                    {
+                        t: 1,
+                        duration: 13.5,
+                        ease: "none",
+                        immediateRender: false,
+                        onUpdate: () => {
+                            syncMobileUI(mobileAnim.t);
+                            if (
+                                (mobileAnim.t >= 0.13 && mobileAnim.t < 0.3) ||
+                                (mobileAnim.t >= 0.58 && mobileAnim.t < 0.74)
+                            ) {
+                                renderMobileCanvas();
+                            }
+                        },
+                    },
+                    VISITOR_END + 1.45
+                )
+                .to(
+                    guardState,
+                    { photo: 0.68, duration: 5.5, ease: "none", onUpdate: renderCanvas },
+                    VISITOR_END + 3.2
+                )
+                .to(
+                    mobileRef.current,
+                    { opacity: 0, y: 16, scale: 0.94, duration: 0.6, ease: "power2.in" },
+                    VISITOR_END + 15.1
+                )
+                .to(
+                    guardState,
+                    { photo: 1, duration: 0.8, ease: "none", onUpdate: renderCanvas },
+                    VISITOR_END + 15.1
+                )
+                .to(
+                    guardState,
+                    { yaw: Math.PI * 0.88, duration: 0.6, ease: "power2.inOut", onUpdate: renderCanvas },
+                    VISITOR_END + 15.3
+                )
+                .fromTo(
+                    residentHomeRef.current,
+                    { opacity: 0 },
+                    { opacity: 1, duration: 0.7, ease: "power2.inOut", immediateRender: false },
+                    VISITOR_END + 15.65
+                )
+                .call(
+                    () => {
+                        const forward = !visitorEntryTl.reversed();
+                        setResidentNotified(forward);
+                        if (forward) {
+                            armHomeScrollGate(2800);
+                        } else {
+                            clearHomeScrollGate();
+                        }
+                    },
+                    null,
+                    VISITOR_END + 16.3
+                );
+
+            // Stage 4 (visitor): Return to gate, show "Approved by Bhavil Sagpariya. Let them in." on guard mobile,
+            // visitor walks back to car, barricade opens, visitor gets in car and drives to the basement
+            const visitorReturnPath = { t: 0 };
+            const visitorReturnWaypoints = [...visitorWaypoints].reverse();
+            const evalVisitorReturnSpline = (t) => {
+                const clamped = Math.min(1, Math.max(0, t));
+                const segs = visitorReturnWaypoints.length - 1;
+                const scaled = clamped * segs;
+                const i = Math.min(segs - 1, Math.floor(scaled));
+                const u = scaled - i;
+                const p0 = visitorReturnWaypoints[Math.max(0, i - 1)];
+                const p1 = visitorReturnWaypoints[i];
+                const p2 = visitorReturnWaypoints[i + 1];
+                const p3 = visitorReturnWaypoints[Math.min(segs, i + 2)];
+                const u2 = u * u;
+                const u3 = u2 * u;
+                const catmull = (a, b, c, d) =>
+                    0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
+                return {
+                    x: catmull(p0.x, p1.x, p2.x, p3.x),
+                    y: catmull(p0.y, p1.y, p2.y, p3.y),
+                };
+            };
+            const visitorReturnWalk = createWalk(evalVisitorReturnSpline, { startYaw: 0.93, endYaw: 1.35 });
+            const V_RET_START = 3.2;
+            const V_RET_END = V_RET_START + visitorReturnWalk.duration;
+
+            const visitorApprovedTl = gsap.timeline({
+                paused: true,
+                onReverseComplete: () => {
+                    visitorReturnPath.t = 0;
+                    carEnter.p = 0;
+                    Object.assign(carState, getDriveState(1), {
+                        driver: false,
+                        doorOpen: 0,
+                    });
+                    Object.assign(driverState, {
+                        x: 1062,
+                        y: 623,
+                        yaw: 0.93,
+                        scale: 0.84,
+                        walkPhase: 0,
+                        walkBlend: 0,
+                        opacity: 1,
+                        crouch: 0,
+                        closeDoor: 0,
+                        greet: 0.25,
+                    });
+                    guardState.photo = 0;
+                    guardState.phoneFlash = true;
+                    guardState.x = 1084;
+                    guardState.y = 616;
+                    guardState.yaw = Math.PI * 1.18;
+                    guardState.walkPhase = 0;
+                    guardState.walkBlend = 0;
+                    guardState.opacity = 1;
+                    societyState.barrierOpen = 0;
+                    societyState.guardInsideOpacity = 0;
+                    societyState.guardInsideX = -12;
+                    scrollUpCooldownUntil = performance.now() + 500;
+                    if (mobileRef?.current) {
+                        gsap.set(mobileRef.current, { opacity: 0, y: 20, scale: 0.92 });
+                    }
+                    if (residentHomeRef?.current) {
+                        gsap.set(residentHomeRef.current, { opacity: 1 });
+                    }
+                    setMobileState({ active: false, step: "home", scanProgress: 0 });
+                    setResidentNotified(true);
+                    armHomeScrollGate(2800);
+                    renderCanvas();
+                },
+            });
+
+            visitorApprovedTl
+                .call(
+                    () => {
+                        const forward = !visitorApprovedTl.reversed();
+                        guardState.phoneFlash = !forward;
+                        setResidentNotified(!forward);
+                        if (forward) {
+                            setMobileState({ active: true, step: "visitor-approved", scanProgress: 0 });
+                        } else {
+                            setMobileState({ active: false, step: "home", scanProgress: 0 });
+                        }
+                    },
+                    null,
+                    0.05
+                )
+                .to(
+                    residentHomeRef.current,
+                    { opacity: 0, duration: 0.55, ease: "power2.out", overwrite: "auto" },
+                    0
+                )
+                .fromTo(
+                    guardState,
+                    { photo: 0 },
+                    { photo: 0.48, duration: 0.65, ease: "none", immediateRender: false, onUpdate: renderCanvas },
+                    0.25
+                )
+                .fromTo(
+                    mobileRef.current,
+                    { opacity: 0, y: 20, scale: 0.92 },
+                    { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "power3.out", immediateRender: false },
+                    0.55
+                )
+                .to(
+                    guardState,
+                    { photo: 0.68, duration: 1.7, ease: "none", onUpdate: renderCanvas },
+                    1.05
+                )
+                .to(
+                    mobileRef.current,
+                    { opacity: 0, y: 16, scale: 0.94, duration: 0.5, ease: "power2.in" },
+                    2.75
+                )
+                .to(
+                    guardState,
+                    { photo: 1, duration: 0.7, ease: "none", onUpdate: renderCanvas },
+                    2.75
+                )
+                .to(
+                    guardState,
+                    { yaw: Math.PI * 0.88, duration: 0.5, ease: "power2.inOut", onUpdate: renderCanvas },
+                    3.15
+                )
+                .fromTo(
+                    societyState,
+                    { barrierOpen: 0 },
+                    { barrierOpen: 1, duration: 0.85, ease: "power2.out", immediateRender: false, onUpdate: renderCanvas },
+                    3.15
+                )
+                .fromTo(
+                    visitorReturnPath,
+                    { t: 0 },
+                    {
+                        t: 1,
+                        duration: visitorReturnWalk.duration,
+                        ease: "none",
+                        immediateRender: false,
+                        onUpdate: () => {
+                            const pose = visitorReturnWalk.sample(visitorReturnPath.t);
+                            const scale = 0.88 - 0.04 * Math.min(1, Math.max(0, (656 - pose.y) / 33));
+                            Object.assign(driverState, pose, { scale });
+                            renderCanvas();
+                        },
+                    },
+                    V_RET_START
+                )
+                .fromTo(
+                    carState,
+                    { doorOpen: 0 },
+                    { doorOpen: 1, duration: 0.55, ease: "power2.out", immediateRender: false, onUpdate: renderCanvas },
+                    V_RET_END
+                )
+                .to(
+                    driverState,
+                    {
+                        x: 1040,
+                        y: 653,
+                        yaw: 0.15,
+                        crouch: 1,
+                        walkBlend: 0.3,
+                        walkPhase: Math.PI * 0.7,
+                        duration: 0.65,
+                        ease: "power2.inOut",
+                        onUpdate: renderCanvas,
+                    },
+                    V_RET_END + 0.3
+                )
+                .call(
+                    () => {
+                        const forward = !visitorApprovedTl.reversed();
+                        carState.driver = forward;
+                        driverState.opacity = forward ? 0 : 1;
+                        renderCanvas();
+                    },
+                    null,
+                    V_RET_END + 0.95
+                )
+                .to(
+                    carState,
+                    { doorOpen: 0, duration: 0.5, ease: "power2.inOut", onUpdate: renderCanvas },
+                    V_RET_END + 1.0
+                )
+                .fromTo(
+                    carEnter,
+                    { p: 0 },
+                    {
+                        p: 1,
+                        duration: 2.8,
+                        ease: "none",
+                        immediateRender: false,
+                        onUpdate: () => {
+                            Object.assign(carState, getEnterSocietyState(carEnter.p));
+                            renderCanvas();
+                        },
+                    },
+                    V_RET_END + 1.55
+                )
+                .to(
+                    societyState,
+                    { barrierOpen: 0, duration: 0.75, ease: "power2.inOut", onUpdate: renderCanvas },
+                    V_RET_END + 3.55
+                )
+                .to(
+                    guardState,
+                    { yaw: Math.PI * 2, duration: 0.5, ease: "power2.inOut", onUpdate: renderCanvas },
+                    V_RET_END + 3.65
+                )
+                .fromTo(
+                    guardState,
+                    { walkBlend: 0 },
+                    { walkBlend: 1, duration: 0.25, ease: "power1.out", immediateRender: false, onUpdate: renderCanvas },
+                    V_RET_END + 3.9
+                )
+                .fromTo(
+                    guardState,
+                    { x: 1084, y: 616, walkPhase: 0 },
+                    { x: 1138, y: 611, walkPhase: Math.PI * 4, duration: 1.8, ease: "power1.inOut", immediateRender: false, onUpdate: renderCanvas },
+                    V_RET_END + 3.9
+                )
+                .fromTo(
+                    guardState,
+                    { opacity: 1 },
+                    { opacity: 0, duration: 0.3, ease: "power2.in", immediateRender: false, onUpdate: renderCanvas },
+                    V_RET_END + 5.45
+                )
+                .fromTo(
+                    societyState,
+                    { guardInsideX: -12, guardInsideOpacity: 0 },
+                    { guardInsideX: 0, guardInsideOpacity: 1, duration: 0.4, ease: "power2.out", immediateRender: false, onUpdate: renderCanvas },
+                    V_RET_END + 5.5
                 );
 
             // Stage 3 (service-partner): No guard mobile scan and barricade stays closed; on scroll after CCTV scan,
@@ -1620,17 +2038,24 @@ export function useGateDrive({
                     }
                 } else if (
                     stage === 3 &&
-                    roleRef.current === "service-partner" &&
+                    (roleRef.current === "service-partner" || roleRef.current === "visitor") &&
                     !serviceEntryTl.isActive() &&
                     !serviceHandoverTl.isActive() &&
+                    !visitorEntryTl.isActive() &&
+                    !visitorApprovedTl.isActive() &&
                     performance.now() >= homeScrollUnlockAt
                 ) {
                     stage = 4;
-                    activeStage = 1;
+                    activeStage = roleRef.current === "visitor" ? 2 : 1;
                     clearHomeScrollGate();
                     setResidentNotified(false);
-                    serviceEntryTl.progress(1).pause();
-                    serviceHandoverTl.timeScale(1).play(0);
+                    if (roleRef.current === "visitor") {
+                        visitorEntryTl.progress(1).pause();
+                        visitorApprovedTl.timeScale(1).play(0);
+                    } else {
+                        serviceEntryTl.progress(1).pause();
+                        serviceHandoverTl.timeScale(1).play(0);
+                    }
                 }
             };
 
@@ -1639,9 +2064,13 @@ export function useGateDrive({
                     stage = 3;
                     activeStage = 2;
                     scrollUpCooldownUntil = performance.now() + 500;
-                    serviceHandoverTl.timeScale(1.8).reverse();
+                    if (roleRef.current === "visitor") {
+                        visitorApprovedTl.timeScale(1.8).reverse();
+                    } else {
+                        serviceHandoverTl.timeScale(1.8).reverse();
+                    }
                 } else if (stage === 3) {
-                    if (serviceHandoverTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
+                    if (serviceHandoverTl.isActive() || visitorApprovedTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 2;
                     activeStage = 2;
                     scrollUpCooldownUntil = performance.now() + 500;
@@ -1690,6 +2119,7 @@ export function useGateDrive({
                 serviceEntryTl.pause(0);
                 serviceHandoverTl.pause(0);
                 visitorEntryTl.pause(0);
+                visitorApprovedTl.pause(0);
                 zoomTl.pause(0);
                 driveTl.pause(0);
 
@@ -1697,6 +2127,7 @@ export function useGateDrive({
                 carEnter.p = 0;
                 servicePath.t = 0;
                 visitorPath.t = 0;
+                visitorReturnPath.t = 0;
                 returnPath.t = 0;
                 bikeExit.p = 0;
                 previewAnim.t = 0;
@@ -1728,6 +2159,7 @@ export function useGateDrive({
                     walkBlend: 1,
                     opacity: 0,
                     photo: 0,
+                    phoneFlash: true,
                     carryParcel: 0,
                     receiveParcel: 0,
                 });

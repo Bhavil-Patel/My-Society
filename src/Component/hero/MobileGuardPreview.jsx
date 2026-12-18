@@ -9,14 +9,19 @@ import {
   Wifi,
 } from "lucide-react";
 import { AppHome, ParcelScreens } from "./ParcelScreens";
+import { VisitorScreens } from "./VisitorScreens";
 
 export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
   { canvasRef, step = "home", scanProgress = 0, selectedRole = "resident" },
   ref
 ) {
   const isParcelFlow = selectedRole === "service-partner";
+  const isVisitorFlow = selectedRole === "visitor";
   const plateText = "MH12AB4026";
-  const isScanner = step === "scan" || step === "detected" || step === "logged";
+  const isVisitorCamera =
+    isVisitorFlow && (step === "visitor-face-scan" || step === "visitor-plate-scan");
+  const isScanner =
+    step === "scan" || step === "detected" || step === "logged" || isVisitorCamera;
   const isDetected = step === "detected" || step === "logged";
   const isLogged = step === "logged";
 
@@ -45,7 +50,15 @@ export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
 
           {/* App home (no wallpaper) */}
           {(step === "home" || step === "app") && (
-            <AppHome highlight={isParcelFlow ? "Parcels" : "Scan vehicle"} />
+            <AppHome
+              highlight={
+                isParcelFlow
+                  ? "Parcels"
+                  : isVisitorFlow
+                    ? "New visitor"
+                    : "Scan vehicle"
+              }
+            />
           )}
 
           {/* Parcel entry flow (service partner) */}
@@ -53,23 +66,40 @@ export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
             <ParcelScreens step={step} progress={scanProgress} />
           )}
 
-          {/* Vehicle scanner flow (resident / visitor) */}
+          {/* Visitor entry flow (form & countdown screens) */}
+          {isVisitorFlow && step.startsWith("visitor-") && !isVisitorCamera && (
+            <VisitorScreens step={step} progress={scanProgress} />
+          )}
+
+          {/* Vehicle / face scanner flow (resident / visitor) */}
           {isScanner && (
             <div className="flex flex-1 flex-col overflow-hidden bg-[#eef9f7]">
               {/* Top App Bar */}
               <div className="flex items-center gap-2 px-3 py-2">
                 <ArrowLeft className="h-4 w-4 text-slate-700" />
-                <span className="text-xs font-bold">Vehicle</span>
+                <span className="text-xs font-bold">
+                  {step === "visitor-face-scan"
+                    ? "Face Recognition"
+                    : step === "visitor-plate-scan"
+                      ? "Scan Number Plate"
+                      : "Vehicle"}
+                </span>
               </div>
 
               {/* Live 3D Camera Viewfinder */}
               <div className="relative flex-1 overflow-hidden bg-[#041d20]">
                 <canvas ref={canvasRef} className="h-full w-full" />
 
-                {step === "scan" && (
+                {(step === "scan" || isVisitorCamera) && (
                   <>
                     <div className="absolute top-3 left-1/2 w-max max-w-[90%] -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-[9.5px] font-medium text-white backdrop-blur-sm">
-                      Point the camera at the number plate
+                      {step === "visitor-face-scan"
+                        ? scanProgress > 0.72
+                          ? "Face matched: Nakul Sharma"
+                          : "Scanning visitor face..."
+                        : step === "visitor-plate-scan" && scanProgress > 0.78
+                          ? "Detected: MH12AB4026"
+                          : "Point the camera at the number plate"}
                     </div>
                     <div
                       className="pointer-events-none absolute inset-x-5 h-0.5 bg-gradient-to-r from-transparent via-[#8ff3e4] to-transparent shadow-[0_0_12px_#8ff3e4]"
@@ -79,8 +109,8 @@ export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
                 )}
               </div>
 
-              {/* Bottom Controls */}
-              {!isDetected ? (
+              {/* Bottom Controls (plate scanner only) */}
+              {step === "visitor-face-scan" ? null : !isDetected ? (
                 <div className="grid grid-cols-2 gap-2 bg-white px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
                   <div className="flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white py-2 text-[10px] font-semibold text-slate-700">
                     <Keyboard className="h-3.5 w-3.5 text-slate-500" />
