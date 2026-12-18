@@ -150,6 +150,7 @@ export function drawDeliveryDriver3D(ctx, state) {
     opacity = 1,
     reachBag = 0,
     carryParcel = 0,
+    giveParcel = 0,
   } = state;
 
   if (opacity <= 0.01) return;
@@ -213,7 +214,7 @@ export function drawDeliveryDriver3D(ctx, state) {
     ], PAL.boot);
   };
 
-  const holdBlend = Math.max(carryParcel, reachBag * 0.4);
+  const holdBlend = Math.max(carryParcel, reachBag * 0.4, giveParcel * 0.6);
   const carryBob = Math.cos(walkPhase * 2) * 0.004 * walkBlend * carryParcel;
   const carrySway = Math.sin(walkPhase) * 0.005 * walkBlend * carryParcel;
   const arms = [-1, 1].map((side) => {
@@ -227,6 +228,10 @@ export function drawDeliveryDriver3D(ctx, state) {
     if (carryParcel > 0.01) {
       el = lerp3(el, [0.05, 0.4 + carryBob * 0.6, side * 0.092 + carrySway], carryParcel);
       hand = lerp3(hand, [0.115, 0.415 + carryBob, side * 0.072 + carrySway], carryParcel);
+    }
+    if (giveParcel > 0.01) {
+      el = lerp3(el, [0.095, 0.435, side * 0.085], giveParcel);
+      hand = lerp3(hand, [0.185, 0.455, side * 0.068], giveParcel);
     }
     if (reachBag > 0.01) {
       el = lerp3(el, [0.075, 0.475, side * 0.085], reachBag);
@@ -309,7 +314,9 @@ export function drawDeliveryDriver3D(ctx, state) {
   const torsoDepth = P(0, 0.4, 0).depth;
   const parcelCenter = reachBag > 0.01
     ? lerp3([0.125, 0.425 + carryBob, carrySway], [0.19, 0.515, 0], reachBag)
-    : [0.125, 0.425 + carryBob, carrySway];
+    : giveParcel > 0.01
+      ? lerp3([0.125, 0.425 + carryBob, carrySway], [0.205, 0.465, 0], giveParcel)
+      : [0.125, 0.425 + carryBob, carrySway];
   const parcelDepth = P(...parcelCenter).depth;
 
   arms.filter((a) => a.depth < torsoDepth).forEach(drawArm);

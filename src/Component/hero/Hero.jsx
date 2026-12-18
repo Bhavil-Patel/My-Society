@@ -44,7 +44,7 @@ export default function Hero({ onScrollStateChange }) {
 
   const [selectedRole, setSelectedRole] = useState("resident");
 
-  const { atGate, atComputer, previewState, logAdded, mobileState, residentNotified, restartFromStart } = useGateDrive({
+  const { atGate, atComputer, previewState, logAdded, mobileState, residentNotified, homeScrollReady, restartFromStart } = useGateDrive({
     rootRef,
     sceneRef,
     copyRef,
@@ -192,6 +192,15 @@ export default function Hero({ onScrollStateChange }) {
       />
 
       <ResidentHomeScene ref={residentHomeRef} notified={residentNotified} selectedRole={selectedRole} />
+
+      {residentNotified && homeScrollReady && selectedRole === "service-partner" && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 sm:bottom-6">
+          <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
+            <span>Notification sent • Scroll again to hand parcel to guard</span>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

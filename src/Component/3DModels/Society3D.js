@@ -499,7 +499,13 @@ function drawBasementPortalFrame3D(ctx) {
 }
 
 function drawGuardCabinAndCamera3D(ctx, state) {
-  const { guardInsideOpacity = 1, guardInsideX = 0, scanOpacity = 0, scanScale = 0.35 } = state;
+  const {
+    guardInsideOpacity = 1,
+    guardInsideX = 0,
+    guardInsideParcel = false,
+    scanOpacity = 0,
+    scanScale = 0.35,
+  } = state;
   const rr = (x, y, w, h, r, fill) => {
     ctx.fillStyle = fill;
     ctx.beginPath();
@@ -537,6 +543,10 @@ function drawGuardCabinAndCamera3D(ctx, state) {
     ctx.quadraticCurveTo(1167, 571, 1177, 579);
     ctx.closePath();
     ctx.fill();
+    if (guardInsideParcel) {
+      rr(1172, 571, 9, 7, 1, "#be8954");
+      rr(1172, 573, 9, 1.5, 0, "#dfd0b6");
+    }
     ctx.restore();
   }
 

@@ -212,3 +212,81 @@ export function enterSocietyBikeState(p) {
     opacity: 1 - smooth(0.74, 0.98, t),
   };
 }
+
+// Post-handover service bike exit: U-turn at the gate, then turn left (rider's left) onto the road heading right
+const exitPts = [];
+for (let i = 0; i <= 80; i++) {
+  const t = i / 80;
+  exitPts.push([bez(1016, 1016, 976, 976, t), bez(668.5, 646, 646, 706, t)]);
+}
+for (let i = 1; i <= 80; i++) {
+  const t = i / 80;
+  exitPts.push([bez(976, 976, 1040, 1120, t), bez(706, 755, 755, 755, t)]);
+}
+for (let i = 1; i <= 120; i++) {
+  exitPts.push([1120 + (530 * i) / 120, 755]);
+}
+const exitDist = [0];
+for (let i = 1; i < exitPts.length; i++) {
+  exitDist.push(
+    exitDist[i - 1] + Math.hypot(exitPts[i][0] - exitPts[i - 1][0], (exitPts[i][1] - exitPts[i - 1][1]) / DEPTH)
+  );
+}
+const EXIT_LENGTH = exitDist[exitDist.length - 1];
+
+const exitSpeed = (p) => smooth(0, 0.12, p) * (0.45 + 0.55 * smooth(0.35, 0.65, p));
+const exitTravelled = [0];
+for (let i = 1; i <= N; i++) exitTravelled.push(exitTravelled[i - 1] + exitSpeed((i - 0.5) / N));
+
+function exitSample(s) {
+  const d = clamp(s, 0, EXIT_LENGTH);
+  let i = 1;
+  while (i < exitDist.length - 1 && exitDist[i] < d) i++;
+  const t = (d - exitDist[i - 1]) / (exitDist[i] - exitDist[i - 1] || 1);
+  const [ax, ay] = exitPts[i - 1];
+  const [bx, by] = exitPts[i];
+  return [ax + (bx - ax) * t, ay + (by - ay) * t];
+}
+
+function exitHeading(s) {
+  const c = clamp(s, 6, EXIT_LENGTH - 6);
+  const a = exitSample(c - 6);
+  const b = exitSample(c + 6);
+  return Math.atan2((a[1] - b[1]) / DEPTH, b[0] - a[0]);
+}
+
+const exitViewYaw = (s) => {
+  const h = exitHeading(s);
+  return Math.atan2(Math.sin(h) * DEPTH, Math.cos(h) * VIEW_DEPTH);
+};
+
+export function exitServiceBikeState(p) {
+  const t = clamp(p);
+  const k = t * N;
+  const i = Math.min(N - 1, Math.floor(k));
+  const s = ((exitTravelled[i] + (exitTravelled[i + 1] - exitTravelled[i]) * (k - i)) / exitTravelled[N]) * EXIT_LENGTH;
+  const [rx, ry] = exitSample(s);
+
+  // Unwrap viewYaw continuously from +PI/2 -> +PI -> +3*PI/2 -> +2*PI
+  const rawYaw = exitViewYaw(s);
+  const yaw = rawYaw < Math.PI * 0.25 ? rawYaw + Math.PI * 2 : rawYaw;
+  const blendedYaw = Math.PI / 2 + (yaw - Math.PI / 2) * smooth(0.02, 0.12, t);
+  const scale = 1 - 0.12 * clamp((768 - ry) / 99.5);
+  const leanAmt = smooth(0.05, 0.16, t) * (1 - smooth(0.45, 0.62, t));
+  const roll = STAND_LEAN * (1 - smooth(0, 0.1, t)) + MAX_LEAN * 0.75 * leanAmt;
+
+  return {
+    x: rx + Math.cos(blendedYaw) * BIKE_AXLE * scale,
+    y: ry - Math.sin(blendedYaw) * BIKE_AXLE * scale * 0.238,
+    yaw: blendedYaw,
+    scale,
+    steer: leanAmt * 0.08,
+    wheelSpin: (LENGTH + s) * SPIN,
+    roll,
+    dive: 0,
+    brake: t < 0.05 ? 1 : 0,
+    indicator: t > 0.06 && t < 0.58 && Math.floor(t * 18) % 2 === 0 ? 1 : 0,
+    footDown: 1 - smooth(0.03, 0.14, t),
+    opacity: 1,
+  };
+}

@@ -18,6 +18,8 @@ const PAL = {
   hair: ["#38291f", "#1f1611", "#0e0a08"],
   cap: ["#2c3a4a", "#17212d", "#090d13"],
   leather: ["#3a3c40", "#17181b", "#050506"],
+  parcel: ["#d9a773", "#be8954", "#8a5c30"],
+  tape: ["#f3e4cc", "#dfd0b6", "#b8a78c"],
 };
 
 function project(lx, ly, lz, yaw, cx, cy, size) {
@@ -91,6 +93,52 @@ const ease = (p, a, b) => {
 };
 const lerp3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
+function drawParcelBox(ctx, P, center) {
+  const [cx, cy, cz] = center;
+  const hx = 0.062;
+  const hy = 0.048;
+  const hz = 0.072;
+
+  const corners = [
+    [cx - hx, cy - hy, cz - hz],
+    [cx + hx, cy - hy, cz - hz],
+    [cx + hx, cy + hy, cz - hz],
+    [cx - hx, cy + hy, cz - hz],
+    [cx - hx, cy - hy, cz + hz],
+    [cx + hx, cy - hy, cz + hz],
+    [cx + hx, cy + hy, cz + hz],
+    [cx - hx, cy + hy, cz + hz],
+  ].map((pt) => P(...pt));
+
+  const faces = [
+    { idx: [0, 1, 2, 3], color: PAL.parcel[2] },
+    { idx: [4, 5, 6, 7], color: PAL.parcel[1] },
+    { idx: [0, 4, 7, 3], color: PAL.parcel[2] },
+    { idx: [1, 5, 6, 2], color: PAL.parcel[1] },
+    { idx: [3, 2, 6, 7], color: PAL.parcel[0] },
+  ].map((f) => ({
+    pts: f.idx.map((i) => corners[i]),
+    depth: f.idx.reduce((acc, i) => acc + corners[i].depth, 0) / 4,
+    color: f.color,
+  }));
+
+  faces.sort((a, b) => a.depth - b.depth);
+  for (const f of faces) {
+    fillPoly(ctx, f.pts, f.color);
+  }
+
+  fillPoly(
+    ctx,
+    [
+      P(cx - hx, cy + hy + 0.002, cz - 0.015),
+      P(cx + hx, cy + hy + 0.002, cz - 0.015),
+      P(cx + hx, cy + hy + 0.002, cz + 0.015),
+      P(cx - hx, cy + hy + 0.002, cz + 0.015),
+    ],
+    PAL.tape[0]
+  );
+}
+
 // Phone held upright; (x, y, z) is its centre. The screen faces the guard.
 function drawPhone(ctx, P, [x, y, z], front) {
   const face = (px) => [
@@ -139,6 +187,8 @@ export function drawGuard3D(ctx, state) {
     opacity = 1,
     photo = 0,
     scanTarget = null,
+    carryParcel = 0,
+    receiveParcel = 0,
   } = state;
 
   if (opacity <= 0.01) return;
@@ -210,13 +260,24 @@ export function drawGuard3D(ctx, state) {
     ], PAL.leather);
   };
 
+  const holdBlend = Math.max(carryParcel, receiveParcel * 0.5);
+  const carryBob = Math.cos(walkPhase * 2) * 0.004 * walkBlend * carryParcel;
+  const carrySway = Math.sin(walkPhase) * 0.005 * walkBlend * carryParcel;
   const arms = [-1, 1].map((side) => {
-    const swing = Math.sin(walkPhase + (side < 0 ? Math.PI : 0));
+    const swing = Math.sin(walkPhase + (side < 0 ? Math.PI : 0)) * (1 - holdBlend);
     const a = swing * 0.3 * walkBlend;
     const b = a + 0.14 + Math.max(0, swing) * 0.3 * walkBlend;
     const sh = [-0.004, 0.475, side * 0.078];
     let el = [sh[0] + Math.sin(a) * 0.105, sh[1] - Math.cos(a) * 0.105, side * 0.091];
     let hand = [el[0] + Math.sin(b) * 0.095, el[1] - Math.cos(b) * 0.095, side * 0.09];
+    if (carryParcel > 0.01) {
+      el = lerp3(el, [0.05, 0.4 + carryBob * 0.6, side * 0.09 + carrySway], carryParcel);
+      hand = lerp3(hand, [0.115, 0.415 + carryBob, side * 0.07 + carrySway], carryParcel);
+    }
+    if (receiveParcel > 0.01) {
+      el = lerp3(el, [0.095, 0.435, side * 0.085], receiveParcel);
+      hand = lerp3(hand, [0.185, 0.455, side * 0.068], receiveParcel);
+    }
     if (side === phoneSide) {
       el = lerp3(el, [-0.035, 0.38, side * 0.108], reach);
       hand = lerp3(hand, [0.022, 0.29, side * 0.07], reach);
@@ -384,10 +445,18 @@ export function drawGuard3D(ctx, state) {
 
   // Paint back to front: far arm, legs, torso, head, near arm
   const torsoDepth = P(0, 0.4, 0).depth;
+  const parcelCenter = receiveParcel > 0.01
+    ? lerp3([0.125, 0.425 + carryBob, carrySway], [0.205, 0.465, 0], receiveParcel)
+    : [0.125, 0.425 + carryBob, carrySway];
+  const parcelDepth = P(...parcelCenter).depth;
+
   arms.filter((a) => a.depth < torsoDepth).forEach(drawArm);
   [...legs]
     .sort((a, b) => PLeg(...a.kn).depth - PLeg(...b.kn).depth)
     .forEach(drawLeg);
+  if (carryParcel > 0.25 && parcelDepth < torsoDepth) {
+    drawParcelBox(ctx, P, parcelCenter);
+  }
   // The phone appears once the hand is in the pocket
   const holder = arms[phoneSide < 0 ? 0 : 1];
   const hasPhone = active && photo >= 0.2 && photo <= 0.9;
@@ -396,6 +465,9 @@ export function drawGuard3D(ctx, state) {
   if (hasPhone && behind) drawPhone(ctx, P, phoneAt, front);
   drawTorso();
   drawHead();
+  if (carryParcel > 0.25 && parcelDepth >= torsoDepth) {
+    drawParcelBox(ctx, P, parcelCenter);
+  }
   arms.filter((a) => a.depth >= torsoDepth).forEach(drawArm);
   if (hasPhone && !behind) drawPhone(ctx, P, phoneAt, front);
 
