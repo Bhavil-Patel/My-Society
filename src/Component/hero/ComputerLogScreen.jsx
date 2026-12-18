@@ -247,12 +247,11 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="truncate font-mono text-[10.5px] font-bold text-slate-900">
-                            {isBike ? "MH 12 AZ 2048" : "MH 12 AB 4026"}
+                            {isBike ? "MH12AZ2048" : "MH12AB4026"}
                           </span>
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                         </div>
                         <div className="text-[9px] text-slate-500">
-                          {isBike ? "Amazon Delivery" : "Teal"}
+                          {isBike ? "Blue" : "Teal"}
                         </div>
                       </div>
                     </div>

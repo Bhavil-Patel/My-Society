@@ -62,7 +62,7 @@ export function drawBike3D(ctx, state) {
   const {
     x, y, yaw, scale = 1, wheelSpin = 0, brake = 0, indicator = 0,
     steer = 0, roll = 0, headlights = 0, driver = true, boxLogo = null,
-    plateNumber = "MH 12 AB 4026", footDown = 0, bagOpen = 0, parcelInBag = false,
+    plateNumber = "MH 12 AZ 2048", footDown = 0, bagOpen = 0, parcelInBag = false,
   } = state;
 
   const size = 96 * scale;
