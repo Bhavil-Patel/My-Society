@@ -4,6 +4,7 @@ import { CameraPreview } from "./CameraPreview";
 import { VehicleLogHighlight } from "./VehicleLogHighlight";
 import { ComputerLogScreen } from "./ComputerLogScreen";
 import { MobileGuardPreview } from "./MobileGuardPreview";
+import { ResidentHomeScene } from "./ResidentHomeScene";
 
 const WHITE = "#ffffff";
 const ENTRY_ROLES = [
@@ -39,10 +40,11 @@ export default function Hero({ onScrollStateChange }) {
   const computerRef = useRef(null);
   const mobileRef = useRef(null);
   const mobileCanvasRef = useRef(null);
+  const residentHomeRef = useRef(null);
 
   const [selectedRole, setSelectedRole] = useState("resident");
 
-  const { atGate, atComputer, previewState, logAdded, mobileState, restartFromStart } = useGateDrive({
+  const { atGate, atComputer, previewState, logAdded, mobileState, residentNotified, restartFromStart } = useGateDrive({
     rootRef,
     sceneRef,
     copyRef,
@@ -53,12 +55,14 @@ export default function Hero({ onScrollStateChange }) {
     computerRef,
     mobileRef,
     mobileCanvasRef,
+    residentHomeRef,
     onScrollStateChange,
+    selectedRole,
   });
 
   const handleRoleChange = (roleId) => {
     setSelectedRole(roleId);
-    restartFromStart();
+    restartFromStart(roleId);
   };
 
   return (
@@ -147,27 +151,34 @@ export default function Hero({ onScrollStateChange }) {
         <div className="pointer-events-none fixed bottom-4 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-6">
           <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
-            <span>Car stopped at gate • Scroll again for ANPR camera preview</span>
+            <span>
+              {selectedRole === "service-partner" ? "Service bike" : "Car"} stopped at gate • Scroll again for ANPR camera preview
+            </span>
           </div>
         </div>
       )}
 
-      <VehicleLogHighlight ref={logCardRef} phase={previewState.phase} />
+      <VehicleLogHighlight ref={logCardRef} phase={previewState.phase} selectedRole={selectedRole} />
 
       <CameraPreview
         ref={previewRef}
         canvasRef={previewCanvasRef}
         phase={previewState.phase}
         scanProgress={previewState.scanProgress}
+        selectedRole={selectedRole}
       />
 
-      <ComputerLogScreen ref={computerRef} logAdded={logAdded} />
+      <ComputerLogScreen ref={computerRef} logAdded={logAdded} selectedRole={selectedRole} />
 
       {atComputer && !mobileState.active && (
         <div className="pointer-events-none fixed bottom-4 left-1/2 z-40 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-6">
           <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
-            <span>Vehicle logged • Scroll again for guard mobile scan</span>
+            <span>
+              {selectedRole === "service-partner"
+                ? "Service bike logged • Scroll again for parcel handover"
+                : "Vehicle logged • Scroll again for guard mobile scan"}
+            </span>
           </div>
         </div>
       )}
@@ -177,7 +188,10 @@ export default function Hero({ onScrollStateChange }) {
         canvasRef={mobileCanvasRef}
         step={mobileState.step}
         scanProgress={mobileState.scanProgress}
+        selectedRole={selectedRole}
       />
+
+      <ResidentHomeScene ref={residentHomeRef} notified={residentNotified} selectedRole={selectedRole} />
     </section>
   );
 }

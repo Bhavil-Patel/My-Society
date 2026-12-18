@@ -1,22 +1,21 @@
 import { forwardRef } from "react";
 
-const PLATE_TEXT = "MH 12 AB 4026";
-
 export const CameraPreview = forwardRef(function CameraPreview(
-  { canvasRef, phase = "idle", scanProgress = 0 },
+  { canvasRef, phase = "idle", scanProgress = 0, selectedRole = "resident" },
   ref
 ) {
+  const plateText = selectedRole === "service-partner" ? "MH 12 AZ 2048" : "MH 12 AB 4026";
   const isPlatePhase = phase === "plate" || phase === "verified";
   const isVerified = phase === "verified";
 
   // Reveal plate characters progressively during plate recognition
   const revealRatio = isVerified ? 1 : phase === "plate" ? Math.min(1, scanProgress * 1.35) : 0;
-  const visibleChars = Math.floor(PLATE_TEXT.length * revealRatio);
+  const visibleChars = Math.floor(plateText.length * revealRatio);
   const recognizedText =
     revealRatio >= 1
-      ? PLATE_TEXT
-      : PLATE_TEXT.slice(0, visibleChars) +
-        (visibleChars < PLATE_TEXT.length ? "_" : "");
+      ? plateText
+      : plateText.slice(0, visibleChars) +
+        (visibleChars < plateText.length ? "_" : "");
 
   return (
     <div

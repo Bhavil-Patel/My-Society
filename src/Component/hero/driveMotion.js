@@ -111,3 +111,104 @@ export function enterSocietyState(p) {
     opacity: 1 - smooth(0.74, 0.98, t),
   };
 }
+
+// ---------- Motorcycle motion ----------
+const BIKE_AXLE = 37.4;
+const BIKE_WHEEL_R = 14.9;
+const VIEW_DEPTH = 0.3; // close to the renderer's pitch, so the bike points where it travels
+const MAX_LEAN = 0.3; // rad, about 17 degrees
+const STAND_LEAN = 0.07; // tips onto the left foot when stopped
+
+// Wheels spin at half rate: faster, and the discs seem to stall or run backwards
+const SPIN = 0.5 / BIKE_WHEEL_R;
+
+// Cruise, ease off a little for the turn, carry that speed, then stop briskly
+const bikeSpeed = (u) =>
+  (1 - 0.18 * smooth(0.28, 0.52, u)) * (1 - Math.pow(clamp((u - 0.8) / 0.2), 1.8));
+
+const bikeTravelled = [0];
+for (let i = 1; i <= N; i++) bikeTravelled.push(bikeTravelled[i - 1] + bikeSpeed((i - 0.5) / N));
+
+function bikeDistance(u) {
+  const k = clamp(u) * N;
+  const i = Math.min(N - 1, Math.floor(k));
+  const d = bikeTravelled[i] + (bikeTravelled[i + 1] - bikeTravelled[i]) * (k - i);
+  return (d / bikeTravelled[N]) * LENGTH;
+}
+
+// Averaged over a window of road, so changes ease in instead of snapping
+function around(s, back, ahead, fn) {
+  let sum = 0;
+  for (let j = 0; j <= 12; j++) sum += fn(s - back + ((back + ahead) * j) / 12);
+  return sum / 13;
+}
+
+const curvatureAt = (s) => (heading(s + 15) - heading(s - 15)) / 30;
+
+// Lean starts slightly before the turn, as a rider tips in
+const leanCurve = (s) => around(s, 60, 120, curvatureAt);
+let PEAK_CURVE = 1e-6;
+for (let s = 0; s <= LENGTH; s += 10) PEAK_CURVE = Math.max(PEAK_CURVE, Math.abs(leanCurve(s)));
+
+// Direction of travel as it appears on screen
+const viewYaw = (s) => {
+  const h = heading(s);
+  return Math.atan2(Math.sin(h) * DEPTH, Math.cos(h) * VIEW_DEPTH);
+};
+
+export function driveBikeState(u) {
+  const s = bikeDistance(u);
+  const [rx, ry] = sample(s);
+  const v = bikeSpeed(u);
+  const aimed = around(s, 30, 30, viewYaw);
+  const yaw = aimed + (Math.PI / 2 - aimed) * smooth(0.9, 1, u); // square to the gate
+  const scale = 1 - 0.12 * clamp((768 - ry) / 99.5);
+  const turning = leanCurve(s) / PEAK_CURVE;
+  const stopping = smooth(0.9, 1, u);
+  const decel = (bikeSpeed(u - 0.02) - bikeSpeed(u + 0.02)) / 0.04;
+
+  return {
+    x: rx + Math.cos(yaw) * BIKE_AXLE * scale,
+    y: ry - Math.sin(yaw) * BIKE_AXLE * scale * 0.238,
+    yaw,
+    scale,
+    steer: turning * 0.08, // bikes turn by leaning; the bars barely move
+    wheelSpin: s * SPIN,
+    roll: MAX_LEAN * turning * Math.min(1, v / 0.6) + STAND_LEAN * stopping,
+    dive: clamp(decel * 0.006, 0, 0.025) * (1 - smooth(0.95, 1, u)), // forks settle
+    brake: (u > 0.28 && u < 0.52) || u > 0.8 ? 1 : 0,
+    indicator: u > 0.2 && u < 0.82 && Math.floor(u * 14) % 2 === 0 ? 1 : 0,
+    footDown: smooth(0.9, 0.99, u),
+    opacity: 1,
+  };
+}
+
+export function enterSocietyBikeState(p) {
+  const t = clamp(p);
+  // Foot comes up, then a smooth roll-off that builds speed
+  const go = clamp((t - 0.1) / 0.9);
+  const distNorm = go < 0.4 ? (go * go) / 0.64 : (go - 0.2) / 0.8;
+
+  const rx = 1016;
+  const ry = 668.5 - 110 * distNorm;
+  const rampDip = smooth(0.55, 1, distNorm) * 6;
+  const yaw = Math.PI / 2;
+  const scale = 0.88 - 0.38 * distNorm;
+  // Small balance wobble at low speed that dies out as the bike picks up
+  const wobble = Math.sin(go * 22) * 0.035 * smooth(0, 0.08, go) * (1 - smooth(0.15, 0.55, go));
+
+  return {
+    x: rx + Math.cos(yaw) * BIKE_AXLE * scale,
+    y: ry - Math.sin(yaw) * BIKE_AXLE * scale * 0.238 + rampDip,
+    yaw,
+    scale,
+    steer: wobble * 0.8,
+    wheelSpin: (LENGTH + (110 * distNorm) / DEPTH) * SPIN,
+    roll: STAND_LEAN * (1 - smooth(0.05, 0.2, t)) + wobble,
+    dive: 0,
+    brake: t < 0.1 ? 1 : 0,
+    indicator: 0,
+    footDown: 1 - smooth(0.08, 0.24, t),
+    opacity: 1 - smooth(0.74, 0.98, t),
+  };
+}

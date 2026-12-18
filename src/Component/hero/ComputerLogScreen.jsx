@@ -55,7 +55,7 @@ const PREVIOUS_LOGS = [
   },
 ];
 
-function VehicleThumb({ color = "#0d9488", isNew = false }) {
+function VehicleThumb({ color = "#0d9488", isNew = false, isBike = false }) {
   return (
     <div
       className={`relative flex h-7 w-10 shrink-0 items-center justify-center overflow-hidden rounded border ${isNew
@@ -64,25 +64,45 @@ function VehicleThumb({ color = "#0d9488", isNew = false }) {
         }`}
     >
       <div className="absolute inset-x-0 bottom-0 h-2.5 bg-slate-700/80" />
-      <svg viewBox="0 0 40 24" className="relative z-10 h-5 w-8" aria-hidden="true">
-        <path
-          d="M7 15 L10 9.5 Q11.5 8 14 8 L26 8 Q28.5 8 30 9.5 L33 15 Z"
-          fill={color}
-        />
-        <rect x="6" y="13.5" width="28" height="4.5" rx="1.5" fill={color} />
-        <rect x="12" y="9.5" width="16" height="3.5" rx="0.8" fill="#cbd5e1" opacity="0.85" />
-        <rect x="15" y="15.2" width="10" height="2" rx="0.4" fill="#f8fafc" />
-        <circle cx="9.5" cy="15.5" r="1.3" fill="#fef08a" />
-        <circle cx="30.5" cy="15.5" r="1.3" fill="#fef08a" />
-      </svg>
+      {isBike ? (
+        <svg viewBox="0 0 40 24" className="relative z-10 h-5 w-8" aria-hidden="true">
+          {/* Handlebars & mirrors */}
+          <path d="M11 8 L15 9.5 L25 9.5 L29 8" stroke="#cbd5e1" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          <circle cx="10.5" cy="7" r="1.3" fill="#334155" />
+          <circle cx="29.5" cy="7" r="1.3" fill="#334155" />
+          {/* Rider helmet & Amazon teal/orange shoulders */}
+          <path d="M14.5 11 Q20 8.5 25.5 11 L24 14.5 L16 14.5 Z" fill="#007185" />
+          <rect x="17" y="10.5" width="6" height="2" rx="0.8" fill="#ff9900" />
+          <circle cx="20" cy="6" r="2.8" fill="#1e293b" />
+          <rect x="18.2" y="5.2" width="3.6" height="1.3" rx="0.5" fill="#0f172a" />
+          {/* Front fork, wheel & headlamp */}
+          <rect x="18.2" y="14" width="3.6" height="8" rx="1.6" fill="#0f172a" />
+          <circle cx="20" cy="11.5" r="2" fill="#fef08a" />
+          {/* Front number plate */}
+          <rect x="16.5" y="14.2" width="7" height="2.2" rx="0.4" fill="#f8fafc" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 40 24" className="relative z-10 h-5 w-8" aria-hidden="true">
+          <path
+            d="M7 15 L10 9.5 Q11.5 8 14 8 L26 8 Q28.5 8 30 9.5 L33 15 Z"
+            fill={color}
+          />
+          <rect x="6" y="13.5" width="28" height="4.5" rx="1.5" fill={color} />
+          <rect x="12" y="9.5" width="16" height="3.5" rx="0.8" fill="#cbd5e1" opacity="0.85" />
+          <rect x="15" y="15.2" width="10" height="2" rx="0.4" fill="#f8fafc" />
+          <circle cx="9.5" cy="15.5" r="1.3" fill="#fef08a" />
+          <circle cx="30.5" cy="15.5" r="1.3" fill="#fef08a" />
+        </svg>
+      )}
     </div>
   );
 }
 
 export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
-  { logAdded = false },
+  { logAdded = false, selectedRole = "resident" },
   ref
 ) {
+  const isBike = selectedRole === "service-partner";
   return (
     <div
       ref={ref}
@@ -223,21 +243,23 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
                       }`}
                   >
                     <div className="col-span-5 flex items-center gap-2 sm:col-span-4">
-                      <VehicleThumb color="#0d9488" isNew />
+                      <VehicleThumb color="#0d9488" isNew isBike={isBike} />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="truncate font-mono text-[10.5px] font-bold text-slate-900">
-                            MH 12 AB 4026
+                            {isBike ? "MH 12 AZ 2048" : "MH 12 AB 4026"}
                           </span>
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                         </div>
-                        <div className="text-[9px] text-slate-500">Teal</div>
+                        <div className="text-[9px] text-slate-500">
+                          {isBike ? "Amazon Delivery" : "Teal"}
+                        </div>
                       </div>
                     </div>
 
                     <div className="col-span-2">
                       <span className="inline-block rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[8.5px] font-semibold text-slate-700">
-                        CAR
+                        {isBike ? "BIKE" : "CAR"}
                       </span>
                     </div>
 

@@ -29,21 +29,10 @@ const C = {
   dark: [5, 42, 44],
   deep: [11, 74, 77],
   teal: [15, 163, 168],
-  cyan: [143, 243, 228],
   coral: [255, 122, 89],
   white: [255, 255, 255],
-  facade: [237, 244, 244],
-  facadeSide: [182, 206, 208],
   wall: [234, 243, 243],
-  wallTrim: [197, 214, 214],
-  glassTop: [155, 245, 232],
-  glassMid: [20, 158, 163],
-  glassDark: [7, 59, 62],
-  trunk: [92, 64, 51],
-  pole: [51, 67, 71],
 };
-
-
 
 function rotateY([x, y, z], yaw) {
   const c = Math.cos(yaw);
@@ -87,38 +76,22 @@ function drawShadow(ctx, x, y, rx, ry, alpha = 0.45) {
   ctx.restore();
 }
 
-/**
- * Draw an extruded 3D box centered in X/Z at (cx, cy) from y0 to y1.
- * Returns projected front/side/top face data if needed.
- */
-
+function drawSkyline(ctx) {
+  // Two layers of distant city, lighter the farther they are
+  const rand = seeded(41);
+  for (const [color, top, spread] of [["rgba(132,178,190,0.28)", 440, 70], ["rgba(96,150,164,0.34)", 492, 50]]) {
+    ctx.fillStyle = color;
+    for (let x = 0; x < 1440; ) {
+      const w = 28 + rand() * 46;
+      const y = top + rand() * spread;
+      ctx.fillRect(x, y, w, 560 - y);
+      if (rand() < 0.4) ctx.fillRect(x + w * 0.3, y - 9, w * 0.4, 9);
+      x += w + rand() * 14;
+    }
+  }
+}
 
 function drawGroundAndRoads(ctx) {
-  // Distant misty hills & low-poly skyline
-  ctx.save();
-  ctx.globalAlpha = 0.34;
-  ctx.fillStyle = "#9bc2c6";
-  ctx.beginPath();
-  ctx.moveTo(0, 545);
-  ctx.quadraticCurveTo(180, 512, 360, 540);
-  ctx.quadraticCurveTo(540, 536, 720, 532);
-  ctx.quadraticCurveTo(910, 524, 1100, 518);
-  ctx.quadraticCurveTo(1270, 528, 1440, 542);
-  ctx.lineTo(1440, 600);
-  ctx.lineTo(0, 600);
-  ctx.closePath();
-  ctx.fill();
-
-  for (const [bx, by, bw, bh] of [
-    [42, 482, 44, 75],
-    [96, 462, 38, 95],
-    [1315, 458, 46, 98],
-    [1370, 486, 38, 70],
-  ]) {
-    ctx.fillRect(bx, by, bw, bh);
-  }
-  ctx.restore();
-
   // Society lawn / ground
   const lawnGrad = ctx.createLinearGradient(0, 542, 0, 660);
   lawnGrad.addColorStop(0, "#d9eee8");
@@ -269,201 +242,168 @@ function drawGroundAndRoads(ctx) {
   ctx.fillRect(0, 856, 1440, 6);
 }
 
-/**
- * Draw a 3D residential tower with extruded body, side windows, roof crown, and balconies.
- */
-
-
 function drawClubhouse3D(ctx) {
   const cx = 1310;
-  const cy = 570;
+  const cy = 548;
   const yaw = 0.16;
-  const P = (x, y, z) => project(x, y, z, yaw, cx, cy, 1);
+  const P = (x, y, z) => project(x, y, z, yaw, cx, cy);
+  const box = (x0, x1, y0, y1, z0, z1, color, extra = {}) =>
+    drawBox3D(ctx, { cx, cy, yaw, x0, x1, y0, y1, z0, z1, color, ambient: 0.7, ...extra });
 
-  drawShadow(ctx, cx, cy + 4, 108, 12, 0.26);
+  drawShadow(ctx, cx, cy + 4, 112, 12, 0.26);
+  box(-94, 94, 0, 10, -34, 46, STYLE.stone);
+  box(-86, 86, 10, 76, -32, 30, STYLE.plaster);
 
-  drawBox3D(ctx, {
-    cx,
-    cy,
-    yaw,
-    x0: -92,
-    x1: 92,
-    y0: 0,
-    y1: 108,
-    z0: -32,
-    z1: 32,
-    color: C.white,
-    roofColor: C.deep,
-    ambient: 0.72,
-  });
+  // Full-height glazing with slim mullions
+  const pts = [P(-78, 14, 30.5), P(34, 14, 30.5), P(34, 70, 30.5), P(-78, 70, 30.5)];
+  const g = ctx.createLinearGradient(pts[3].sx, pts[3].sy, pts[1].sx, pts[1].sy);
+  g.addColorStop(0, "#d6f1f0");
+  g.addColorStop(0.5, "#4f98a3");
+  g.addColorStop(1, "#14424a");
+  fillPoly(ctx, pts, g, "#20383d", 1.2);
+  for (let x = -62; x < 34; x += 16) box(x, x + 2, 14, 70, 30, 32, STYLE.frame);
 
-  // Overhanging roof + coral fascia
-  drawBox3D(ctx, {
-    cx,
-    cy,
-    yaw,
-    x0: -100,
-    x1: 100,
-    y0: 108,
-    y1: 120,
-    z0: -38,
-    z1: 40,
-    color: C.dark,
-    roofColor: C.deep,
-    ambient: 0.65,
-  });
-  drawBox3D(ctx, {
-    cx,
-    cy,
-    yaw,
-    x0: -92,
-    x1: 92,
-    y0: 104,
-    y1: 108,
-    z0: 31,
-    z1: 34,
-    color: C.coral,
-    ambient: 0.85,
-  });
+  // Timber screen
+  for (let x = 42; x < 82; x += 7) box(x, x + 4, 10, 76, 30, 34, STYLE.wood);
 
-  // Two large glass bays
-  for (const gx of [-74, 8]) {
-    const pts = [P(gx, 16, 32.6), P(gx + 66, 16, 32.6), P(gx + 66, 86, 32.6), P(gx, 86, 32.6)];
-    const g = ctx.createLinearGradient(pts[3].sx, pts[3].sy, pts[1].sx, pts[1].sy);
-    g.addColorStop(0, "#9bf5e8");
-    g.addColorStop(0.5, "#149ea3");
-    g.addColorStop(1, "#073b3e");
-    fillPoly(ctx, pts, g, "#052a2c", 1.2);
-  }
+  // Thin floating roof on slender columns
+  for (const x of [-92, -30, 32, 90]) box(x, x + 3, 10, 80, 42, 45, STYLE.frame);
+  box(-104, 104, 80, 88, -40, 52, STYLE.plaster, { roofColor: STYLE.stone });
+  box(-104, 104, 77, 80, 50, 53, STYLE.wood);
 
-  // CLUBHOUSE label
-  const lp = P(0, 128, 28);
-  ctx.fillStyle = "#0b4a4d";
+  const lp = P(-22, 80, 54);
+  ctx.fillStyle = "#20383d";
+  ctx.beginPath();
+  ctx.roundRect(lp.sx - 40, lp.sy - 9, 80, 17, 3);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
   ctx.font = "700 11px 'Bricolage Grotesque', system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("CLUBHOUSE", lp.sx, lp.sy);
+  ctx.fillText("Clubhouse", lp.sx, lp.sy + 3.5);
 }
 
+function drawGarden(ctx) {
+  const rand = seeded(23);
+  const dot2 = (x, y, r, color) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  // Keep the garden off the driveway
+  ctx.save();
+  ctx.beginPath();
+  for (const [x, y] of [[0, 500], [1440, 500], [1440, 644], [1144, 644], [1150, 586], [905, 586], [859, 644], [0, 644]]) ctx.lineTo(x, y);
+  ctx.clip();
+  const lawn = ctx.createLinearGradient(0, 538, 0, 644);
+  lawn.addColorStop(0, "#8cbf72");
+  lawn.addColorStop(1, "#5f9f58");
+  ctx.fillStyle = lawn;
+  ctx.fillRect(0, 538, 1440, 106);
 
+  // Clipped hedge along the foot of the buildings
+  for (let x = 4; x < 1440; x += 9) dot2(x, 540 + rand() * 3, 7, rand() < 0.5 ? "#2f6b45" : "#3b7d4e");
+
+  // Walking path
+  ctx.strokeStyle = "#e6d8bd";
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.moveTo(0, 578);
+  for (let x = 0; x < 1440; x += 240) ctx.quadraticCurveTo(x + 120, x % 480 ? 562 : 594, x + 240, 578);
+  ctx.stroke();
+
+  // Flower beds
+  for (const x of [330, 500, 690, 790, 1250, 1390]) {
+    ctx.fillStyle = "#7a5640";
+    ctx.beginPath();
+    ctx.ellipse(x, 601, 34, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 34; i++) {
+      dot2(x - 29 + rand() * 58, 594 + rand() * 10, 2.6, ["#ee6f8e", "#f6c445", "#ffffff", "#3f8655"][i % 4]);
+    }
+  }
+
+  // Benches
+  ctx.fillStyle = "#8a5a3b";
+  for (const x of [440, 750]) {
+    ctx.fillRect(x, 586, 36, 4);
+    ctx.fillRect(x, 594, 36, 5);
+    ctx.fillRect(x + 3, 590, 3, 15);
+    ctx.fillRect(x + 30, 590, 3, 15);
+  }
+
+  // Fountain
+  for (const [ry, rx, y, color] of [[10, 36, 597, "#d9d2c3"], [7, 29, 595, "#6fc3cf"]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(595, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(235,252,255,0.9)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const dx of [-17, -8, 8, 17]) {
+    ctx.moveTo(595, 593);
+    ctx.quadraticCurveTo(595 + dx * 0.6, 562, 595 + dx, 594);
+  }
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Small trees and palms
+  for (const [x, h] of [[497, 66], [711, 70], [1205, 74]]) drawPalm3D(ctx, x, 588, h);
+  for (const [x, y] of [[95, 530], [235, 540], [320, 548], [890, 546], [1418, 534]]) drawTree3D(ctx, x, y, 0.72);
+}
 
 function drawCompoundWalls3D(ctx) {
-  const drawWallSegment = (x0, x1, pillars, grilles, hedges) => {
-    const cx = (x0 + x1) / 2;
-    const hw = (x1 - x0) / 2;
+  const box = (x0, x1, y0, y1, d, color, cy = 642) =>
     drawBox3D(ctx, {
-      cx,
-      cy: 642,
-      yaw: 0,
-      x0: -hw,
-      x1: hw,
-      y0: 0,
-      y1: 64,
-      z0: -6,
-      z1: 6,
-      color: C.wall,
-      roofColor: C.deep,
-      ambient: 0.78,
+      cx: (x0 + x1) / 2, cy, x0: (x0 - x1) / 2, x1: (x1 - x0) / 2,
+      y0, y1, z0: -d, z1: d, color, ambient: 0.76,
     });
-    // Coping
-    drawBox3D(ctx, {
-      cx,
-      cy: 642,
-      yaw: 0,
-      x0: -hw,
-      x1: hw,
-      y0: 62,
-      y1: 68,
-      z0: -7,
-      z1: 7,
-      color: C.deep,
-      ambient: 0.65,
-    });
-
+  const segment = (from, to, pillars) => {
+    box(from, to, 0, 20, 6, [236, 219, 190]);
+    box(from, to, 0, 6, 7, [150, 92, 70]);
+    box(from, to, 20, 23, 7, [156, 88, 66]);
+    ctx.fillStyle = "#2d3a3c";
+    for (let x = from + 5; x < to - 4; x += 10) ctx.fillRect(x, 604, 1.6, 17);
+    ctx.fillRect(from, 607, to - from, 2);
     for (const px of pillars) {
-      drawBox3D(ctx, {
-        cx: px + 10,
-        cy: 644,
-        yaw: 0,
-        x0: -10,
-        x1: 10,
-        y0: 0,
-        y1: 78,
-        z0: -8,
-        z1: 8,
-        color: C.wallTrim,
-        roofColor: C.dark,
-        ambient: 0.74,
-      });
-      drawBox3D(ctx, {
-        cx: px + 10,
-        cy: 644,
-        yaw: 0,
-        x0: -12,
-        x1: 12,
-        y0: 76,
-        y1: 82,
-        z0: -9,
-        z1: 9,
-        color: C.dark,
-        ambient: 0.65,
-      });
-    }
-
-    for (const [gx, gw] of grilles) {
-      ctx.fillStyle = "rgba(5, 42, 44, 0.9)";
-      ctx.fillRect(gx, 588, gw, 22);
-      ctx.strokeStyle = "#0fa3a8";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let bx = gx + 15; bx < gx + gw; bx += 20) {
-        ctx.moveTo(bx, 588);
-        ctx.lineTo(bx, 610);
-      }
-      ctx.stroke();
-    }
-
-    for (const [hx, hw2] of hedges) {
-      const g = ctx.createLinearGradient(0, 626, 0, 645);
-      g.addColorStop(0, "#359c7f");
-      g.addColorStop(1, "#0d3d30");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.roundRect(hx, 628, hw2, 17, 8.5);
-      ctx.fill();
+      box(px, px + 18, 0, 42, 8, [163, 98, 74], 644);
+      box(px - 2, px + 20, 42, 47, 9, [236, 219, 190], 644);
+      drawShadowlessGlow(ctx, px + 9, 592);
     }
   };
 
-  drawWallSegment(
-    0,
-    825,
-    [55, 205, 355, 505, 655, 805],
-    [
-      [95, 90],
-      [245, 90],
-      [395, 90],
-      [545, 90],
-      [695, 90],
-    ],
-    [
-      [35, 76],
-      [135, 76],
-      [245, 76],
-      [395, 76],
-      [545, 76],
-      [695, 76],
-    ]
-  );
+  segment(0, 856, [55, 205, 355, 505, 655, 838]);
+  segment(1175, 1440, [1175, 1300, 1415]);
 
-  drawWallSegment(
-    1175,
-    1440,
-    [1175, 1300, 1415],
-    [
-      [1210, 75],
-      [1335, 68],
-    ],
-    [[1215, 165]]
-  );
+  const quad = (lo, hi, color) =>
+    fillPoly(ctx, [[856, 642 - lo], [890, 610 - lo], [890, 610 - hi], [856, 642 - hi]].map(([sx, sy]) => ({ sx, sy })), color);
+  quad(0, 20, "#d3bf9f");
+  quad(0, 6, "#83503e");
+  quad(20, 23, "#8a4e3b");
+  ctx.strokeStyle = "#2d3a3c";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let x = 862; x < 890; x += 9) {
+    const base = 642 - ((x - 856) * 32) / 34 - 23;
+    ctx.moveTo(x, base);
+    ctx.lineTo(x, base - 15);
+  }
+  ctx.moveTo(856, 605);
+  ctx.lineTo(890, 573);
+  ctx.stroke();
+}
+
+function drawShadowlessGlow(ctx, x, y) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, 13);
+  g.addColorStop(0, "rgba(255,214,140,0.95)");
+  g.addColorStop(1, "rgba(255,214,140,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - 13, y - 13, 26, 26);
+  ctx.fillStyle = "#fff2cf";
+  ctx.fillRect(x - 2.5, y - 4, 5, 8);
 }
 
 function drawGateArch3D(ctx) {
@@ -471,80 +411,19 @@ function drawGateArch3D(ctx) {
   drawShadow(ctx, 902, 614, 24, 6, 0.42);
   drawShadow(ctx, 1162, 614, 24, 6, 0.42);
 
-  // Left & Right 3D Gate Pillars
+  const box = (cx, x0, x1, y0, y1, z0, z1, color, ambient, roofColor) =>
+    drawBox3D(ctx, { cx, cy: 614, yaw: 0, x0, x1, y0, y1, z0, z1, color, ambient, roofColor });
+
+  // Left & Right 3D Gate Pillars with teal inlay
   for (const px of [902, 1162]) {
-    drawBox3D(ctx, {
-      cx: px,
-      cy: 614,
-      yaw: 0,
-      x0: -14,
-      x1: 14,
-      y0: 0,
-      y1: 124,
-      z0: -12,
-      z1: 12,
-      color: C.dark,
-      roofColor: C.deep,
-      ambient: 0.72,
-    });
-    // Vertical teal inlay
-    drawBox3D(ctx, {
-      cx: px,
-      cy: 614,
-      yaw: 0,
-      x0: -9,
-      x1: 9,
-      y0: 16,
-      y1: 108,
-      z0: 11,
-      z1: 13,
-      color: C.deep,
-      ambient: 0.85,
-    });
+    box(px, -14, 14, 0, 124, -12, 12, C.dark, 0.72, C.deep);
+    box(px, -9, 9, 16, 108, 11, 13, C.deep, 0.85);
   }
 
-  // Overhead 3D Lintel Beam
-  drawBox3D(ctx, {
-    cx: 1032,
-    cy: 614,
-    yaw: 0,
-    x0: -158,
-    x1: 158,
-    y0: 114,
-    y1: 152,
-    z0: -14,
-    z1: 14,
-    color: C.dark,
-    roofColor: C.deep,
-    ambient: 0.75,
-  });
-  // Coral top trim & Teal bottom LED strip
-  drawBox3D(ctx, {
-    cx: 1032,
-    cy: 614,
-    yaw: 0,
-    x0: -146,
-    x1: 146,
-    y0: 152,
-    y1: 157,
-    z0: -12,
-    z1: 14,
-    color: C.coral,
-    ambient: 0.85,
-  });
-  drawBox3D(ctx, {
-    cx: 1032,
-    cy: 614,
-    yaw: 0,
-    x0: -158,
-    x1: 158,
-    y0: 112,
-    y1: 117,
-    z0: 13,
-    z1: 15,
-    color: C.teal,
-    ambient: 0.9,
-  });
+  // Lintel beam, coral top trim, teal LED strip
+  box(1032, -158, 158, 114, 152, -14, 14, C.dark, 0.75, C.deep);
+  box(1032, -146, 146, 152, 157, -12, 14, C.coral, 0.85);
+  box(1032, -158, 158, 112, 117, 13, 15, C.teal, 0.9);
 
   // MY SOCIETY Sign
   ctx.fillStyle = "#ffffff";
@@ -554,74 +433,39 @@ function drawGateArch3D(ctx) {
 }
 
 function drawBasementParking3D(ctx) {
-  // Connecting inner driveway from gate apron (y=588) to ramp start (y=574)
+  const shape = (pts, fill) => fillPoly(ctx, pts.map(([sx, sy]) => ({ sx, sy })), fill);
+  const lines = (segs, stroke, width) => {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (const seg of segs) seg.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+  };
+
+  // Inner driveway from gate apron to ramp start
   const innerRoad = ctx.createLinearGradient(0, 588, 0, 550);
   innerRoad.addColorStop(0, "#3a494e");
   innerRoad.addColorStop(0.5, "#283438");
   innerRoad.addColorStop(1, "#0f191c");
-  ctx.fillStyle = innerRoad;
-  ctx.beginPath();
-  ctx.moveTo(926, 588);
-  ctx.lineTo(1106, 588);
-  ctx.lineTo(1070, 550);
-  ctx.lineTo(962, 550);
-  ctx.closePath();
-  ctx.fill();
+  shape([[926, 588], [1106, 588], [1070, 550], [962, 550]], innerRoad);
 
-  // Left & Right concrete ramp retaining walls
-  ctx.fillStyle = "#9eb4b6";
-  ctx.beginPath();
-  ctx.moveTo(922, 588);
-  ctx.lineTo(958, 550);
-  ctx.lineTo(958, 534);
-  ctx.lineTo(922, 580);
-  ctx.closePath();
-  ctx.fill();
+  // Ramp retaining walls and coping
+  shape([[922, 588], [958, 550], [958, 534], [922, 580]], "#9eb4b6");
+  shape([[1110, 588], [1074, 550], [1074, 534], [1110, 580]], "#9eb4b6");
+  lines([[[922, 580], [958, 534]], [[1110, 580], [1074, 534]]], "#dce7e7", 2.5);
 
-  ctx.beginPath();
-  ctx.moveTo(1110, 588);
-  ctx.lineTo(1074, 550);
-  ctx.lineTo(1074, 534);
-  ctx.lineTo(1110, 580);
-  ctx.closePath();
-  ctx.fill();
+  // Downward chevrons
+  lines(
+    [[[1002, 574], [1016, 566], [1030, 574]], [[1005, 563], [1016, 556], [1027, 563]]],
+    "rgba(143, 243, 228, 0.45)",
+    2
+  );
 
-  // Ramp side wall top coping
-  ctx.strokeStyle = "#dce7e7";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(922, 580);
-  ctx.lineTo(958, 534);
-  ctx.moveTo(1110, 580);
-  ctx.lineTo(1074, 534);
-  ctx.stroke();
-
-  // Subtle downward chevron & lane guide on the ramp
-  ctx.strokeStyle = "rgba(143, 243, 228, 0.45)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(1002, 574);
-  ctx.lineTo(1016, 566);
-  ctx.lineTo(1030, 574);
-  ctx.moveTo(1005, 563);
-  ctx.lineTo(1016, 556);
-  ctx.lineTo(1027, 563);
-  ctx.stroke();
-
-  // Dark underground tunnel mouth
+  // Tunnel mouth and ceiling light
   const tunnelGrad = ctx.createLinearGradient(0, 524, 0, 552);
   tunnelGrad.addColorStop(0, "#020b0d");
   tunnelGrad.addColorStop(1, "#091b1e");
-  ctx.fillStyle = tunnelGrad;
-  ctx.beginPath();
-  ctx.moveTo(958, 552);
-  ctx.lineTo(958, 524);
-  ctx.lineTo(1074, 524);
-  ctx.lineTo(1074, 552);
-  ctx.closePath();
-  ctx.fill();
-
-  // Subtle interior ceiling light strip inside basement entrance
+  shape([[958, 552], [958, 524], [1074, 524], [1074, 552]], tunnelGrad);
   ctx.fillStyle = "rgba(143, 243, 228, 0.25)";
   ctx.fillRect(974, 526, 84, 3);
 
@@ -655,79 +499,39 @@ function drawBasementPortalFrame3D(ctx) {
 }
 
 function drawGuardCabinAndCamera3D(ctx, state) {
-  const {
-    guardInsideOpacity = 1,
-    guardInsideX = 0,
-    scanOpacity = 0,
-    scanScale = 0.35,
-  } = state;
+  const { guardInsideOpacity = 1, guardInsideX = 0, scanOpacity = 0, scanScale = 0.35 } = state;
+  const rr = (x, y, w, h, r, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+  };
+  const circle = (x, y, r, fill) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const box = (x0, x1, y0, y1, z0, z1, color, ambient, roofColor) =>
+    drawBox3D(ctx, { cx: 1167, cy: 606, yaw: -0.08, x0, x1, y0, y1, z0, z1, color, ambient, roofColor });
 
   drawShadow(ctx, 1167, 608, 44, 7, 0.44);
 
-  // Cabin body
-  drawBox3D(ctx, {
-    cx: 1167,
-    cy: 606,
-    yaw: -0.08,
-    x0: -35,
-    x1: 35,
-    y0: 0,
-    y1: 70,
-    z0: -20,
-    z1: 20,
-    color: C.white,
-    roofColor: C.deep,
-    ambient: 0.78,
-  });
-  // Roof overhang & coral band
-  drawBox3D(ctx, {
-    cx: 1167,
-    cy: 606,
-    yaw: -0.08,
-    x0: -41,
-    x1: 41,
-    y0: 70,
-    y1: 81,
-    z0: -24,
-    z1: 24,
-    color: C.deep,
-    roofColor: C.dark,
-    ambient: 0.72,
-  });
-  drawBox3D(ctx, {
-    cx: 1167,
-    cy: 606,
-    yaw: -0.08,
-    x0: -35,
-    x1: 35,
-    y0: 66,
-    y1: 70,
-    z0: 19,
-    z1: 21,
-    color: C.coral,
-    ambient: 0.85,
-  });
+  // Cabin body, roof overhang, coral band
+  box(-35, 35, 0, 70, -20, 20, C.white, 0.78, C.deep);
+  box(-41, 41, 70, 81, -24, 24, C.deep, 0.72, C.dark);
+  box(-35, 35, 66, 70, 19, 21, C.coral, 0.85);
 
-  // Recessed window frame
-  ctx.fillStyle = "#052a2c";
-  ctx.beginPath();
-  ctx.roundRect(1142, 554, 50, 28, 3);
-  ctx.fill();
-
-  ctx.fillStyle = "rgba(143, 243, 228, 0.42)";
-  ctx.beginPath();
-  ctx.roundRect(1145, 557, 44, 22, 2);
-  ctx.fill();
+  // Recessed window
+  rr(1142, 554, 50, 28, 3, "#052a2c");
+  rr(1145, 557, 44, 22, 2, "rgba(143, 243, 228, 0.42)");
 
   // Guard inside silhouette
   if (guardInsideOpacity > 0.01) {
     ctx.save();
     ctx.globalAlpha *= guardInsideOpacity;
     ctx.translate(guardInsideX, 0);
-    ctx.fillStyle = "#021516";
-    ctx.beginPath();
-    ctx.arc(1167, 566, 5, 0, Math.PI * 2);
-    ctx.fill();
+    circle(1167, 566, 5, "#021516");
     ctx.beginPath();
     ctx.moveTo(1157, 579);
     ctx.quadraticCurveTo(1167, 571, 1177, 579);
@@ -737,18 +541,9 @@ function drawGuardCabinAndCamera3D(ctx, state) {
   }
 
   // ANPR Camera mounted on cabin roof
-  ctx.fillStyle = "#052a2c";
-  ctx.beginPath();
-  ctx.roundRect(1136, 520, 6, 12, 2);
-  ctx.fill();
-  ctx.fillStyle = "#0b4a4d";
-  ctx.beginPath();
-  ctx.roundRect(1120, 514, 22, 12, 3);
-  ctx.fill();
-  ctx.fillStyle = "#8ff3e4";
-  ctx.beginPath();
-  ctx.arc(1122, 520, 3.5, 0, Math.PI * 2);
-  ctx.fill();
+  rr(1136, 520, 6, 12, 2, "#052a2c");
+  rr(1120, 514, 22, 12, 3, "#0b4a4d");
+  circle(1122, 520, 3.5, "#8ff3e4");
 
   // ANPR Scan Beam
   if (scanOpacity > 0.01) {
@@ -777,18 +572,8 @@ function drawBarricade3D(ctx, state) {
 
   // 3D Pedestal
   drawBox3D(ctx, {
-    cx: 1115,
-    cy: 618,
-    yaw: 0,
-    x0: -13,
-    x1: 13,
-    y0: 0,
-    y1: 45,
-    z0: -8,
-    z1: 8,
-    color: C.dark,
-    roofColor: C.deep,
-    ambient: 0.72,
+    cx: 1115, cy: 618, yaw: 0, x0: -13, x1: 13, y0: 0, y1: 45, z0: -8, z1: 8,
+    color: C.dark, roofColor: C.deep, ambient: 0.72,
   });
 
   ctx.fillStyle = "#0fa3a8";
@@ -815,11 +600,8 @@ function drawBarricade3D(ctx, state) {
   ctx.stroke();
 
   ctx.fillStyle = "#ff7a59";
-  for (const rx of [-170, -130, -90, -50]) {
-    ctx.fillRect(rx, -5, 18, 10);
-  }
+  for (const rx of [-170, -130, -90, -50]) ctx.fillRect(rx, -5, 18, 10);
 
-  ctx.fillStyle = "#ff7a59";
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -846,22 +628,7 @@ function drawStreetLamp3D(ctx, x) {
   ctx.fill();
 }
 
-/**
- * Draw the complete 3D society scene onto the canvas.
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} width - CSS pixel width of canvas
- * @param {number} height - CSS pixel height of canvas
- * @param {object} state - { guardInsideOpacity, guardInsideX, scanOpacity, scanScale, barrierVerified }
- */
-
-/**
- * Drop-in upgrade for Society3D.js
- * REPLACE these functions: project, drawBox3D, drawTower3D, drawTree3D, drawSociety3D
- * ADD: seeded, staticCache, drawAtmosphere
- * Everything else stays as it is.
- */
-
-// Fixed camera distance in scene pixels (old formula divided by ~0 and flipped faces)
+// Fixed camera distance in scene pixels
 const CAMERA = 1600;
 
 function project(lx, ly, lz, yaw, cx, cy, size = 1) {
@@ -918,110 +685,141 @@ function drawBox3D(
     });
 }
 
+// Materials shared by towers, clubhouse and walls
+const STYLE = {
+  plaster: [244, 240, 232],
+  stone: [178, 170, 158],
+  wood: [176, 118, 74],
+  frame: [39, 68, 74],
+};
+
 function drawTower3D(ctx, cfg) {
-  const { cx, cy, yaw, w, d, h, floors, bays, coralBand = false } = cfg;
+  const { cx, cy, yaw, w, d, h, floors, wing } = cfg;
   const hw = w / 2;
   const hd = d / 2;
   const rand = seeded(Math.round(cx * 31 + h));
   const P = (x, y, z) => project(x, y, z, yaw, cx, cy);
   const box = (x0, x1, y0, y1, z0, z1, color, extra = {}) =>
-    drawBox3D(ctx, { cx, cy, yaw, x0, x1, y0, y1, z0, z1, color, ambient: 0.66, ...extra });
-  const face = (x0, x1, y0, y1, z, fill, stroke) =>
-    fillPoly(ctx, [P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z)], fill, stroke, 0.7);
+    drawBox3D(ctx, { cx, cy, yaw, x0, x1, y0, y1, z0, z1, color, ambient: 0.7, ...extra });
+  const face = (x0, x1, y0, y1, z, fill) =>
+    fillPoly(ctx, [P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z)], fill);
+  const cream = [238, 223, 196];
+  const brown = [156, 88, 66];
 
-  drawShadow(ctx, cx + 22, cy + 4, hw * 1.45, 16, 0.38);
+  drawShadow(ctx, cx + 18, cy + 4, hw * 1.35, 14, 0.34);
+  box(-hw, hw, 0, h, -hd, hd, cream);
 
-  const stone = [232, 228, 219]; // warm limestone cladding
-  box(-hw, hw, 0, h, -hd, hd, stone, { roofColor: C.facadeSide });
-
-  // Dark central core splits the facade into two wings
-  box(-9, 9, 0, h + 16, hd - 2, hd + 3, C.deep);
-  for (let y = 26; y < h; y += 11) face(-5, 5, y, y + 4, hd + 3.2, "rgba(143,243,228,0.3)");
-
-  const lobby = 30;
-  const step = (h - lobby - 6) / floors;
-  const bayW = (w - 34) / bays;
+  const stilt = 30;
+  const step = (h - stilt) / floors;
+  const flat = hw - 15; // one flat on each side of the staircase
 
   for (let f = 0; f < floors; f++) {
-    const y = lobby + f * step;
-    box(-hw - 2, hw + 2, y - 3, y, -hd, hd + 3, [250, 248, 242]); // floor slab
+    const y = stilt + f * step;
+    box(-hw - 1, hw + 1, y, y + 2.5, -hd, hd + 1.5, [250, 243, 228]); // floor band
 
-    for (let b = 0; b < bays; b++) {
-      const x = -hw + 8 + b * (bayW + 18 / Math.max(bays - 1, 1));
-      const top = y + step * 0.76;
-      const a = P(x, top, hd);
-      const z = P(x + bayW, y, hd);
-      const lit = rand() < 0.14;
-      const g = ctx.createLinearGradient(a.sx, a.sy, z.sx, z.sy);
-      g.addColorStop(0, lit ? "#ffe9bd" : "#bfdce4");
-      g.addColorStop(0.45, lit ? "#f2bd72" : "#4d7f8c");
-      g.addColorStop(1, lit ? "#a9713f" : "#16353d");
-      face(x, x + bayW, y, top, hd + 0.5, g, "#263b40");
-      if (rand() < 0.45) face(x + 2, x + bayW * (0.2 + rand() * 0.25), y + 1, top - 1, hd + 0.7, "rgba(244,233,212,0.7)");
-      face(x + bayW / 2 - 0.6, x + bayW / 2 + 0.6, y, top, hd + 0.8, "#263b40");
-      // Glass balustrade with a steel handrail
-      face(x - 2, x + bayW + 2, y, y + 9, hd + 7, "rgba(190,230,232,0.3)");
-      face(x - 2, x + bayW + 2, y + 9, y + 10.4, hd + 7, "#4b5d61");
+    for (const x of [-hw + 4, 15]) {
+      const win = flat - 8;
+      // Bedroom window with sunshade
+      face(x, x + win * 0.38, y + 8, y + step - 7, hd + 0.5, "#35535c");
+      face(x + win * 0.19, x + win * 0.19 + 1, y + 8, y + step - 7, hd + 0.7, "#cfdcdc");
+      box(x - 2, x + win * 0.38 + 2, y + step - 7, y + step - 5, hd, hd + 6, brown);
+
+      // Balcony: dark doorway, solid parapet and steel rail
+      const bx = x + win * 0.46;
+      const bw = flat - (bx - x) - 4;
+      face(bx, bx + bw, y + 3, y + step - 4, hd + 0.5, rand() < 0.12 ? "#f4c57e" : "#2b444b");
+      box(bx - 1, bx + bw + 1, y + 2, y + 10, hd, hd + 9, brown);
+      face(bx, bx + bw, y + 13, y + 14, hd + 9, "#45565a");
+      for (let r = bx + 3; r < bx + bw; r += 5) face(r, r + 0.8, y + 10, y + 13, hd + 9, "#45565a");
+
+      // Lived-in details: washing on the line, AC units
+      if (rand() < 0.3) {
+        for (let i = 0; i < 3; i++) {
+          const color = ["#d9536f", "#3f7fb5", "#e9b23c", "#5a9a68"][Math.floor(rand() * 4)];
+          face(bx + 3 + i * 7, bx + 8 + i * 7, y + 12, y + 19, hd + 9.5, color);
+        }
+      }
+      if (rand() < 0.4) box(x + 2, x + 13, y + 2, y + 7, hd, hd + 4, [222, 226, 224]);
     }
 
-    // Side windows on whichever wall faces the camera
+    // Staircase window
+    face(-6, 6, y + 6, y + step - 6, hd + 3.5, "#7ca6ac");
+
+    // Side windows on the wall that faces the camera
     const sx = yaw < 0 ? hw + 0.4 : -hw - 0.4;
-    for (const z0 of [-hd * 0.6, hd * 0.1]) {
-      fillPoly(
-        ctx,
-        [P(sx, y + 5, z0), P(sx, y + 5, z0 + hd * 0.45), P(sx, y + step * 0.68, z0 + hd * 0.45), P(sx, y + step * 0.68, z0)],
-        "#2d4d55"
-      );
-    }
+    fillPoly(ctx, [P(sx, y + 8, -10), P(sx, y + 8, 10), P(sx, y + step - 6, 10), P(sx, y + step - 6, -10)], "#3d5d66");
   }
 
-  // Lobby: stone plinth, warm glazing and canopy
-  box(-hw - 3, hw + 3, 0, lobby - 4, -hd, hd + 2, [104, 104, 100]);
-  face(-hw + 12, hw - 12, 0, lobby - 9, hd + 2.5, "#e8b978", "#263b40");
-  for (let x = -hw + 24; x < hw - 12; x += 14) face(x, x + 1.5, 0, lobby - 9, hd + 2.8, "#263b40");
-  box(-24, 24, lobby - 8, lobby - 4, hd, hd + 14, coralBand ? C.coral : C.dark);
+  // Staircase column frame
+  for (const x of [-12, 8]) box(x, x + 4, stilt, h + 20, hd, hd + 5, brown);
+  box(-12, 12, h + 16, h + 22, hd - 6, hd + 6, brown);
 
-  // Roof: parapet, lift room and water tanks
-  box(-hw - 3, hw + 3, h, h + 7, -hd - 2, hd + 3, [210, 204, 193], { roofColor: C.facadeSide });
-  box(-hw * 0.5, -hw * 0.08, h + 7, h + 25, -hd * 0.5, hd * 0.3, stone);
-  for (const tx of [hw * 0.22, hw * 0.55]) box(tx, tx + 18, h + 7, h + 20, -8, 8, [70, 84, 88]);
-  if (coralBand) box(-hw - 3, hw + 3, h + 7, h + 10, hd, hd + 3, C.coral, { ambient: 0.85 });
+  // Stilt parking with pillars
+  face(-hw + 1, hw - 1, 0, stilt - 2, hd + 0.6, "#2f3b3d");
+  for (let x = -hw; x <= hw - 6; x += (w - 6) / 4) box(x, x + 6, 0, stilt, hd, hd + 4, [190, 178, 160]);
+
+  // Terrace parapet, lift room and black water tanks
+  box(-hw - 2, hw + 2, h, h + 8, -hd - 1, hd + 2, brown, { roofColor: [196, 184, 164] });
+  box(-hw * 0.55, -hw * 0.15, h + 8, h + 28, -18, 8, cream);
+  for (const tx of [hw * 0.25, hw * 0.6]) box(tx, tx + 17, h + 8, h + 24, -8, 8, [52, 56, 58]);
+
+  const sign = P(0, h - 2, hd + 8);
+  ctx.fillStyle = "#3b241b";
+  ctx.fillRect(sign.sx - 22, sign.sy - 10, 44, 13);
+  ctx.fillStyle = "#fbeed3";
+  ctx.font = "800 10px 'Bricolage Grotesque', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(`Wing ${wing}`, sign.sx, sign.sy);
 }
 
 function drawTree3D(ctx, x, y, s) {
   const rand = seeded(Math.round(x * 13 + 7));
-  drawShadow(ctx, x + 14 * s, y + 82 * s, 46 * s, 10 * s, 0.42);
-
+  drawShadow(ctx, x + 14 * s, y + 82 * s, 42 * s, 9 * s, 0.34);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
+  ctx.fillStyle = "#6b4c39";
+  ctx.fillRect(-3.5, 34, 7, 48);
 
-  ctx.strokeStyle = "#564236";
-  ctx.lineCap = "round";
-  for (const [x0, y0, x1, y1, lw] of [[0, 80, 0, 24, 8], [0, 44, -18, 8, 4], [0, 34, 17, 4, 4]]) {
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.stroke();
-  }
-
-  // Layered leaf dabs: shadow, mid tone, then sunlit on the upper left
-  for (const [color, ox, oy, rx, ry, count] of [
-    ["#163f2f", 3, 5, 40, 33, 90],
-    ["#2c6644", 0, -2, 36, 29, 110],
-    ["#5b8f4e", -9, -10, 26, 20, 70],
-    ["#97b862", -14, -16, 16, 12, 30],
+  // Rounded canopy built from overlapping clusters, sunlit on the upper left
+  for (const [color, ox, oy, r] of [
+    ["#24583f", 14, 22, 22], ["#24583f", -16, 24, 20], ["#347350", 2, 6, 30],
+    ["#4d8f55", -10, 0, 21], ["#75ab5b", -13, -8, 13],
   ]) {
     ctx.fillStyle = color;
-    for (let i = 0; i < count; i++) {
-      const a = rand() * Math.PI * 2;
-      const r = Math.sqrt(rand());
+    ctx.beginPath();
+    ctx.arc(ox, oy, r, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
       ctx.beginPath();
-      ctx.ellipse(ox + Math.cos(a) * r * rx, oy + Math.sin(a) * r * ry, 3 + rand() * 4, 2 + rand() * 3, a, 0, Math.PI * 2);
+      ctx.arc(ox + Math.cos(a) * r, oy + Math.sin(a) * r, 3 + rand() * 4, 0, Math.PI * 2);
       ctx.fill();
     }
   }
+  ctx.restore();
+}
+
+function drawPalm3D(ctx, x, base, h) {
+  drawShadow(ctx, x + 8, base, 24, 6, 0.3);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#8a6a4f";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(x, base);
+  ctx.quadraticCurveTo(x - 7, base - h * 0.55, x + 3, base - h);
+  ctx.stroke();
+  const tx = x + 3;
+  const ty = base - h;
+  [[-38, 12], [-30, -14], [-8, -28], [18, -24], [36, -6], [32, 18]].forEach(([dx, dy], i) => {
+    ctx.fillStyle = i % 2 ? "#3f8655" : "#2b6846";
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.quadraticCurveTo(tx + dx * 0.5, ty + dy - 14, tx + dx, ty + dy);
+    ctx.quadraticCurveTo(tx + dx * 0.45, ty + dy * 0.3, tx, ty);
+    ctx.fill();
+  });
   ctx.restore();
 }
 
@@ -1068,16 +866,14 @@ export function drawSociety3D(ctx, width, height, state = {}, drawBehindBarricad
     const c = canvas.getContext("2d");
     c.setTransform(m);
 
+    drawSkyline(c);
     drawGroundAndRoads(c);
     drawAtmosphere(c);
-    drawTower3D(c, { cx: 820, cy: 570, yaw: -0.3, w: 145, d: 62, h: 320, floors: 9, bays: 2, coralBand: true });
-    drawTower3D(c, { cx: 587, cy: 570, yaw: -0.34, w: 136, d: 58, h: 270, floors: 7, bays: 2 });
-    drawTower3D(c, { cx: 1082, cy: 570, yaw: 0.28, w: 156, d: 60, h: 248, floors: 6, bays: 3 });
+    for (const [cx, yaw, wing] of [[390, -0.2, "A"], [604, -0.14, "B"], [818, -0.08, "C"], [1032, 0, "D"]]) {
+      drawTower3D(c, { cx, cy: 537, yaw, w: 142, d: 54, h: 240, floors: 7, wing });
+    }
     drawClubhouse3D(c);
-    for (const [tx, ty, ts] of [
-      [95, 505, 1.05], [240, 518, 0.9], [420, 514, 0.95],
-      [702, 516, 0.92], [965, 516, 0.88], [1405, 502, 1.05],
-    ]) drawTree3D(c, tx, ty, ts);
+    drawGarden(c);
     drawBasementParking3D(c);
     drawCompoundWalls3D(c);
     for (const lx of [175, 480, 1295]) drawStreetLamp3D(c, lx);

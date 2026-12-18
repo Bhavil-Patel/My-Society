@@ -1,9 +1,12 @@
 import { forwardRef } from "react";
 
 export const VehicleLogHighlight = forwardRef(function VehicleLogHighlight(
-  { phase = "idle" },
+  { phase = "idle", selectedRole = "resident" },
   ref
 ) {
+  const isBike = selectedRole === "service-partner";
+  const plateText = isBike ? "MH 12 AZ 2048" : "MH 12 AB 4026";
+  const roleTag = isBike ? "SERVICE • IN" : selectedRole === "visitor" ? "VISITOR • IN" : "RESIDENT • IN";
   const isPlatePhase = phase === "plate" || phase === "verified";
   const isVerified = phase === "verified";
 
@@ -67,7 +70,7 @@ export const VehicleLogHighlight = forwardRef(function VehicleLogHighlight(
           <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2">
             <div>
               <div className="font-mono text-xs font-extrabold tracking-wider text-white">
-                {isVerified ? "MH 12 AB 4026" : isPlatePhase ? "MH 12 •• ••••" : "•• •• •• ••••"}
+                {isVerified ? plateText : isPlatePhase ? "MH 12 •• ••••" : "•• •• •• ••••"}
               </div>
               <div className="mt-0.5 text-[10px] text-white/65">
                 Main Gate • CAM-01 ANPR
@@ -80,7 +83,7 @@ export const VehicleLogHighlight = forwardRef(function VehicleLogHighlight(
                   : "bg-white/10 text-white/60"
               }`}
             >
-              {isVerified ? "RESIDENT • IN" : "PENDING"}
+              {isVerified ? roleTag : "PENDING"}
             </span>
           </div>
         </div>
