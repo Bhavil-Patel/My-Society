@@ -217,7 +217,7 @@ function drawThrowPillow(ctx, P, size, lx, ly, lz, w, h, tiltZ, color, patterned
  * Reusable 3D Wide Low-Profile U-Shaped Modular Sectional Sofa.
  * Local axes: +x forward (toward viewer when yaw = -Math.PI / 2), +y up, +z left / -z right.
  */
-export function drawSofa3D(ctx, {
+function drawSofa3D(ctx, {
   x,
   y,
   yaw = -Math.PI / 2,
@@ -366,7 +366,7 @@ export function drawSofa3D(ctx, {
 }
 
 /** Reusable 3D Mobile Phone model resting on a surface. */
-export function drawPhone3D(ctx, {
+function drawPhone3D(ctx, {
   x,
   y,
   yaw = -Math.PI * 0.42,

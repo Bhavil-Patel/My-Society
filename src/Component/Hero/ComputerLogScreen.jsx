@@ -293,12 +293,7 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
                       <div className="col-span-5 flex items-center gap-2 sm:col-span-4">
                         <VehicleThumb color={row.carTone} />
                         <div className="min-w-0">
-                          <div
-                            className={`truncate text-[10.5px] font-semibold ${row.plate === "Plate unreadable"
-                              ? "text-slate-500"
-                              : "font-mono text-slate-800"
-                              }`}
-                          >
+                          <div className="truncate font-mono text-[10.5px] font-semibold text-slate-800">
                             {row.plate}
                           </div>
                           <div className="text-[9px] text-slate-400">{row.color}</div>

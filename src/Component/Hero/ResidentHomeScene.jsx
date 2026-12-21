@@ -117,7 +117,6 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
           }`}
         >
           <MobilePhoneFrame
-            vibrateKey={notified ? 1 : 0}
             time={clockText}
             battery={selectedRole === "visitor" ? "11%" : "84%"}
             darkStatusBar

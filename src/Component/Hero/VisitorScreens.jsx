@@ -43,14 +43,14 @@ export function VisitorPortrait({ className = "", round = false }) {
   );
 }
 
-function InputBox({ label, value, placeholder, active = false, compact = false }) {
+function InputBox({ label, value, placeholder, active = false }) {
   return (
     <div>
       <div className="mb-0.5 text-[8.5px] font-medium text-slate-600">{label}</div>
       <div
-        className={`flex items-center rounded-lg border bg-white px-2.5 text-[9.5px] ${
-          compact ? "h-7" : "h-7"
-        } ${active ? "border-[#0d9488] ring-1 ring-[#0d9488]/30" : "border-slate-200/80"} ${
+        className={`flex h-7 items-center rounded-lg border bg-white px-2.5 text-[9.5px] ${
+          active ? "border-[#0d9488] ring-1 ring-[#0d9488]/30" : "border-slate-200/80"
+        } ${
           value ? "font-medium text-slate-900" : "text-slate-400"
         }`}
       >
@@ -159,7 +159,6 @@ export function VisitorScreens({ step, progress = 0 }) {
   const isEmpty = step === "visitor-form-empty";
   const isTypingFlat = step === "visitor-flat-typing";
   const isFlatFilled = step === "visitor-flat-filled";
-  const isPrefilled = step === "visitor-prefilled" || isTypingFlat || isFlatFilled;
   const isReady = step === "visitor-ready" || step === "visitor-asking";
   const isAsking = step === "visitor-asking";
 

@@ -7,7 +7,7 @@ const FOOT_LIFT = 0.038;     // swing-foot clearance
 const GROUND_Y = 0.2377;     // sin(PITCH): screen-y foreshortening of the ground
 const SIZE = 96;
 
-export const CADENCE = 2.3;  // steps per second (walking speed: lower = slower)
+const CADENCE = 2.3;  // steps per second (walking speed: lower = slower)
 const RAMP = 0.45;           // seconds to speed up / slow down
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));

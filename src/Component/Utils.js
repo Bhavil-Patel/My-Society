@@ -42,7 +42,7 @@ export function formatTime12(date = new Date()) {
     return `${h}:${m} ${suffix}`;
 }
 
-export function formatDayMonth(date = new Date()) {
+function formatDayMonth(date = new Date()) {
     return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
 }
 

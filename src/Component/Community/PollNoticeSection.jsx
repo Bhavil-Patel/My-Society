@@ -3,9 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   Bell,
-  Bookmark,
   Check,
-  CheckCircle2,
   ChevronDown,
   Clock,
   Home,
@@ -14,9 +12,6 @@ import {
   Paperclip,
   Pin,
   Plus,
-  Send,
-  ShieldCheck,
-  Sparkles,
   Ticket,
   User,
   Users,
@@ -63,7 +58,6 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
 
   // Notice admin state
   const [noticeTitle, setNoticeTitle] = useState("");
-  const [noticeCategory, setNoticeCategory] = useState("Maintenance");
   const [noticeBody, setNoticeBody] = useState("");
   const [noticeAudience, setNoticeAudience] = useState("whole"); // "whole" | "buildings"
   const [noticeBuildings, setNoticeBuildings] = useState(BUILDINGS);
@@ -84,12 +78,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
 
   // Flow state: "idle" -> "sent" (lock screen) -> "opened" (app) -> "acted" (voted / acknowledged)
   const [stage, setStage] = useState("idle");
-  const [vibrateKey, setVibrateKey] = useState(0);
-  const [selectedIds, setSelectedIds] = useState([]);
-  const [draftIds, setDraftIds] = useState([]);
-  const [isEditingVote, setIsEditingVote] = useState(false);
   const [showNewPollModal, setShowNewPollModal] = useState(false);
-  const [bookmarked, setBookmarked] = useState(false);
 
   const dismissNoticeToast = () => {
     if (noticeToastTimerRef.current) {
@@ -112,12 +101,8 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
 
   useEffect(() => {
     setStage("idle");
-    setSelectedIds([]);
-    setDraftIds([]);
-    setIsEditingVote(false);
     setShowNewPollModal(false);
     setShowNewNoticeModal(false);
-    setBookmarked(false);
     dismissNoticeToast();
   }, [mode]);
 
@@ -212,7 +197,6 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
       }
       // Clear notice form after sending
       setNoticeTitle("");
-      setNoticeCategory("Maintenance");
       setNoticeBody("");
       setNoticeAudience("whole");
       setNoticeBuildings(BUILDINGS);
@@ -222,14 +206,9 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
       setNoticeAttachments([]);
       setShowNewNoticeModal(false);
     }
-    setSelectedIds([]);
-    setDraftIds([]);
-    setIsEditingVote(false);
-    setBookmarked(false);
     setStage((prev) =>
       prev === "opened" || prev === "acted" ? "opened" : "sent"
     );
-    setVibrateKey((k) => k + 1);
   };
 
   const toggleNoticeBuilding = (b) =>
@@ -267,14 +246,10 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
 
   const removeOption = (id) => {
     setPollOptions((opts) => (opts.length > 2 ? opts.filter((o) => o.id !== id) : opts));
-    setSelectedIds((ids) => ids.filter((x) => x !== id));
   };
 
   const toggleMultiple = () => {
     setAllowMultiple((v) => !v);
-    setSelectedIds([]);
-    setDraftIds([]);
-    setIsEditingVote(false);
     if (stage === "acted") setStage("opened");
   };
 
@@ -333,8 +308,6 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
     setStage("opened");
   };
 
-  const handleAcknowledge = () => setStage("acted");
-
   const displayPoll = sentPoll || {
     id: "preview-poll",
     question: pollQuestion,
@@ -350,16 +323,12 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
     (p) => !((pollVotes[p.id]?.selectedIds || []).length > 0)
   ).length;
   const activeMobileNotice = selectedMobileNotice || sentNotice || noticesList[0];
-  const previousNotices = noticesList.filter((n) => n.id !== activeMobileNotice?.id);
   const totalNoticePages = Math.max(1, Math.ceil(noticesList.length / NOTICES_PER_PAGE));
   const safeNoticePage = Math.min(noticePage, totalNoticePages);
   const noticeStartIdx = (safeNoticePage - 1) * NOTICES_PER_PAGE;
   const paginatedNotices = noticesList.slice(noticeStartIdx, noticeStartIdx + NOTICES_PER_PAGE);
   const noticeRangeStart = noticesList.length === 0 ? 0 : noticeStartIdx + 1;
   const noticeRangeEnd = Math.min(noticeStartIdx + NOTICES_PER_PAGE, noticesList.length);
-
-  const inputBase =
-    "w-full rounded-xl border border-white/15 bg-[#021516]/80 px-3.5 py-2.5 text-sm text-white placeholder-white/40 focus:border-[#0fa3a8] focus:outline-none focus:ring-1 focus:ring-[#0fa3a8]";
 
   return (
     <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
@@ -1060,7 +1029,6 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
       {/* RIGHT SECTION: User Mobile (Lock Screen -> Notification Tap -> App Action) */}
       <div className="flex flex-col items-center lg:col-span-5">
         <MobilePhoneFrame
-          vibrateKey={vibrateKey}
           darkStatusBar
           showStatusBar={stage !== "idle"}
         >

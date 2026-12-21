@@ -217,39 +217,6 @@ export default function Navbar({
     <>
       <style>{GLASS_CSS}</style>
 
-      {/* SVG filter used for the glass refraction */}
-      <svg
-        aria-hidden="true"
-        width="0"
-        height="0"
-        style={{ position: "absolute" }}
-      >
-        <filter
-          id="lg-distort"
-          x="0"
-          y="0"
-          width="100%"
-          height="100%"
-          colorInterpolationFilters="sRGB"
-        >
-          <feTurbulence
-            type="fractalNoise"
-            baseFrequency="0.012 0.02"
-            numOctaves="2"
-            seed="3"
-            result="noise"
-          />
-          <feGaussianBlur in="noise" stdDeviation="2" result="softNoise" />
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="softNoise"
-            scale="22"
-            xChannelSelector="R"
-            yChannelSelector="G"
-          />
-        </filter>
-      </svg>
-
       <header
         className="pointer-events-none fixed inset-x-0 top-3 z-40 flex justify-center px-3 font-['Bricolage_Grotesque',system-ui,sans-serif] sm:top-4"
       >
