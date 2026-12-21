@@ -31,7 +31,7 @@ export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
       className="pointer-events-none absolute inset-x-3 bottom-3 z-20 mx-auto w-[min(78vw,270px)] opacity-0 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:mx-0 sm:w-[270px] lg:inset-y-0 lg:right-8 lg:my-auto lg:h-fit lg:w-[285px] xl:right-14"
       aria-live="polite"
     >
-      <MobilePhoneFrame time="11:39" battery="73%" darkStatusBar={false} className="!w-full">
+      <MobilePhoneFrame battery="73%" darkStatusBar={false} className="!w-full">
         {/* Screen */}
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#eef9f7] pt-6 text-slate-900">
 

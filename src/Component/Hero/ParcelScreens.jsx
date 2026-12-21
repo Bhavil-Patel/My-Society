@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 // Adjust this path to where your 3DModels folder is
 import { drawDeliveryDriver3D } from "../3DModels/DeliveryDriver3D";
+import { formatTime12, useCurrentTime } from "../Utils";
 
 /* The "photo": your 3D delivery person holding the parcel */
 function ParcelPhoto({ thumb = false, className = "" }) {
@@ -40,14 +41,15 @@ function ParcelPhoto({ thumb = false, className = "" }) {
 }
 
 export function AppHome({ highlight }) {
+  const now = useCurrentTime();
   const tiles = [
     ["New visitor", UserPlus], ["Code / QR", KeyRound], ["Daily help", HeartHandshake],
     ["Scan vehicle", ScanLine], ["Parcels", Package], ["Parking", Car],
   ];
   const inside = [
-    ["Vishwa • B-102", "3:03 pm"],
-    ["Nakul Trivedi • A-101", "1:16 pm • Slot 128"],
-    ["Kashish • B-102", "10:18 am"],
+    ["Vishwa • B-102", formatTime12(new Date(now.getTime() - 12 * 60 * 1000))],
+    ["Nakul Trivedi • A-101", `${formatTime12(new Date(now.getTime() - 78 * 60 * 1000))} • Slot 128`],
+    ["Kashish • B-102", formatTime12(new Date(now.getTime() - 195 * 60 * 1000))],
   ];
 
   return (

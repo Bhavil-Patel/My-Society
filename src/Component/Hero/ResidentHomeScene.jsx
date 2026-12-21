@@ -3,12 +3,16 @@ import { CheckCircle2, ChevronDown, Lock } from "lucide-react";
 import { drawResidentHome3D } from "../3DModels/ResidentHome3D";
 import { MobilePhoneFrame, SocietyBadgeIcon } from "../Community/DeviceFrames";
 import { VisitorPortrait } from "./VisitorScreens";
+import { formatClock, formatShortDayDate, useCurrentTime } from "../Utils";
 
 export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
   { notified = false, selectedRole = "resident" },
   ref
 ) {
   const canvasRef = useRef(null);
+  const now = useCurrentTime();
+  const clockText = formatClock(now);
+  const shortDateText = formatShortDayDate(now);
   const [visitorPhase, setVisitorPhase] = useState({ seconds: 115, pressing: false, allowed: false });
 
   useEffect(() => {
@@ -114,7 +118,7 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
         >
           <MobilePhoneFrame
             vibrateKey={notified ? 1 : 0}
-            time={selectedRole === "visitor" ? "1:55" : "11:40"}
+            time={clockText}
             battery={selectedRole === "visitor" ? "11%" : "84%"}
             darkStatusBar
             className="!w-full"
@@ -186,10 +190,10 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
               <div className="relative z-10 mt-3 flex flex-col items-center text-center sm:mt-7">
                 <Lock className="mb-1.5 h-3.5 w-3.5 text-white/75 sm:mb-2 sm:h-4 sm:w-4" />
                 <div className="text-4xl font-light tracking-tight text-[#f4ede4] tabular-nums sm:text-5xl">
-                  11:40
+                  {clockText}
                 </div>
                 <div className="mt-1 text-[11px] font-medium text-[#d8cfc5] sm:text-xs">
-                  Thu, 17 Dec
+                  {shortDateText}
                 </div>
               </div>
 

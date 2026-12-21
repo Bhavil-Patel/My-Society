@@ -1,4 +1,5 @@
 import { Wifi } from "lucide-react";
+import { formatClock, useCurrentTime } from "../Utils";
 
 export function SocietyBadgeIcon({ className = "h-4 w-4" }) {
   return (
@@ -19,7 +20,7 @@ export function SocietyBadgeIcon({ className = "h-4 w-4" }) {
 
 export function MobilePhoneFrame({
   children,
-  time = "11:40",
+  time,
   battery = "84%",
   darkStatusBar = true,
   showStatusBar = true,
@@ -28,6 +29,8 @@ export function MobilePhoneFrame({
   dpr = 3.1,
   className = "",
 }) {
+  const now = useCurrentTime();
+  const displayTime = time ?? formatClock(now);
   const physicalWidth = Math.round(viewportWidth * dpr);
   const physicalHeight = Math.round(viewportHeight * dpr);
 
@@ -53,7 +56,7 @@ export function MobilePhoneFrame({
             className={`pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-transparent px-4 pt-2 pb-1 text-[10px] font-semibold ${darkStatusBar ? "text-white/90" : "text-slate-800"
               }`}
           >
-            <span className={showStatusBar ? "opacity-100" : "opacity-0"}>{time}</span>
+            <span className={showStatusBar ? "opacity-100" : "opacity-0"}>{displayTime}</span>
             <span className="pointer-events-none absolute top-2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#0b191c] ring-1 ring-white/10" />
             <div className={`flex items-center gap-1.5 ${showStatusBar ? "opacity-100" : "opacity-0"}`}>
               <Wifi className="h-3 w-3" />

@@ -11,42 +11,49 @@ import {
   Video,
 } from "lucide-react";
 import { ComputerMonitorFrame } from "../Community/DeviceFrames";
+import { formatDateTime, useCurrentTime } from "../Utils";
 
-const PREVIOUS_LOGS = [
-  {
-    plate: "GJ27DK8899",
-    color: "Blue",
-    type: "CAR",
-    camera: "Cam 1",
-    location: "Entry Gate - Entry",
-    confidence: "65%",
-    ago: "1 days ago",
-    date: "16 Dec, 6:42 pm",
-    carTone: "#3b82f6",
-  },
-  {
-    plate: "GJ02HP7321",
-    color: "Blue",
-    type: "CAR",
-    camera: "Cam 1",
-    location: "Entry Gate - Entry",
-    confidence: "33%",
-    ago: "1 days ago",
-    date: "16 Dec, 5:42 pm",
-    carTone: "#2563eb",
-  },
-  {
-    plate: "GJ01HP7321",
-    color: "Blue",
-    type: "CAR",
-    camera: "Cam 1",
-    location: "Entry Gate - Entry",
-    confidence: "69%",
-    ago: "2 days ago",
-    date: "15 Dec, 5:41 pm",
-    carTone: "#1d4ed8",
-  },
-];
+function buildPreviousLogs(now) {
+  const oneDayAgo1 = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const oneDayAgo2 = new Date(now.getTime() - 25 * 60 * 60 * 1000);
+  const twoDaysAgo = new Date(now.getTime() - 49 * 60 * 60 * 1000);
+
+  return [
+    {
+      plate: "GJ27DK8899",
+      color: "Blue",
+      type: "CAR",
+      camera: "Cam 1",
+      location: "Entry Gate - Entry",
+      confidence: "65%",
+      ago: "1 days ago",
+      date: formatDateTime(oneDayAgo1),
+      carTone: "#3b82f6",
+    },
+    {
+      plate: "GJ02HP7321",
+      color: "Blue",
+      type: "CAR",
+      camera: "Cam 1",
+      location: "Entry Gate - Entry",
+      confidence: "33%",
+      ago: "1 days ago",
+      date: formatDateTime(oneDayAgo2),
+      carTone: "#2563eb",
+    },
+    {
+      plate: "GJ01HP7321",
+      color: "Blue",
+      type: "CAR",
+      camera: "Cam 1",
+      location: "Entry Gate - Entry",
+      confidence: "69%",
+      ago: "2 days ago",
+      date: formatDateTime(twoDaysAgo),
+      carTone: "#1d4ed8",
+    },
+  ];
+}
 
 function VehicleThumb({ color = "#0d9488", isNew = false, isBike = false }) {
   return (
@@ -96,6 +103,9 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
   ref
 ) {
   const isBike = selectedRole === "service-partner";
+  const now = useCurrentTime();
+  const previousLogs = buildPreviousLogs(now);
+  const currentDateTime = formatDateTime(now);
   return (
     <div
       ref={ref}
@@ -269,13 +279,13 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
                         Just now
                       </div>
                       <div className="text-[8.5px] text-slate-400">
-                        17 Dec, 10:15 am
+                        {currentDateTime}
                       </div>
                     </div>
                   </div>
 
                   {/* Existing Vehicle Log Rows */}
-                  {PREVIOUS_LOGS.map((row, idx) => (
+                  {previousLogs.map((row, idx) => (
                     <div
                       key={`${row.plate}-${idx}`}
                       className="grid grid-cols-12 items-center border-b border-slate-100 px-3 py-2 last:border-b-0"

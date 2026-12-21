@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { ComputerMonitorFrame, MobilePhoneFrame, SocietyBadgeIcon } from "./DeviceFrames";
+import { formatClock, formatDateTime, formatShortDayDate, useCurrentTime } from "../Utils";
 
 const BUILDINGS = ["Tower A", "Tower B"];
 
@@ -39,6 +40,10 @@ function formatClose(dateStr) {
 
 export function PollNoticeSection({ mode = "poll" }) {
   const isPoll = mode === "poll";
+  const now = useCurrentTime();
+  const clockText = formatClock(now);
+  const shortDateText = formatShortDayDate(now);
+  const currentDateTime = formatDateTime(now);
 
   // Poll admin state
   const [pollQuestion, setPollQuestion] = useState("");
@@ -73,6 +78,8 @@ export function PollNoticeSection({ mode = "poll" }) {
   const [noticePage, setNoticePage] = useState(1);
   const NOTICES_PER_PAGE = 3;
   const [showNewNoticeModal, setShowNewNoticeModal] = useState(false);
+  const [noticeToast, setNoticeToast] = useState(null);
+  const noticeToastTimerRef = useRef(null);
   const noticeFileInputRef = useRef(null);
 
   // Flow state: "idle" -> "sent" (lock screen) -> "opened" (app) -> "acted" (voted / acknowledged)
@@ -84,6 +91,25 @@ export function PollNoticeSection({ mode = "poll" }) {
   const [showNewPollModal, setShowNewPollModal] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
 
+  const dismissNoticeToast = () => {
+    if (noticeToastTimerRef.current) {
+      clearTimeout(noticeToastTimerRef.current);
+      noticeToastTimerRef.current = null;
+    }
+    setNoticeToast(null);
+  };
+
+  const showNoticeToast = (notice) => {
+    if (noticeToastTimerRef.current) {
+      clearTimeout(noticeToastTimerRef.current);
+    }
+    setNoticeToast(notice);
+    noticeToastTimerRef.current = setTimeout(() => {
+      setNoticeToast(null);
+      noticeToastTimerRef.current = null;
+    }, 5000);
+  };
+
   useEffect(() => {
     setStage("idle");
     setSelectedIds([]);
@@ -92,7 +118,16 @@ export function PollNoticeSection({ mode = "poll" }) {
     setShowNewPollModal(false);
     setShowNewNoticeModal(false);
     setBookmarked(false);
+    dismissNoticeToast();
   }, [mode]);
+
+  useEffect(() => {
+    return () => {
+      if (noticeToastTimerRef.current) {
+        clearTimeout(noticeToastTimerRef.current);
+      }
+    };
+  }, []);
 
   const audienceLabel =
     audience === "whole"
@@ -147,24 +182,34 @@ export function PollNoticeSection({ mode = "poll" }) {
       const untilText = noticeShowUntil
         ? ` · until ${formatClose(noticeShowUntil).split(",")[0]} ${noticeShowUntil.split("-")[0]}`
         : "";
+      const sentAtText = formatDateTime(new Date());
       const newNotice = {
         id: `n-${Date.now()}`,
         title: noticeTitle.trim(),
-        meta: `18 Dec, 11:40 am · ${noticeAudienceLabel}${untilText} · opened by 0/7`,
-        mobileMeta: `18 Dec, 11:40 am · My Society Management`,
+        meta: `${sentAtText} · ${noticeAudienceLabel}${untilText} · opened by 0/7`,
+        mobileMeta: `${sentAtText} · My Society Management`,
         body: noticeBody.trim(),
         pinned: noticePinned,
         important: noticeImportant,
         attachment: noticeAttachments[0]?.name || null,
         attachments: [...noticeAttachments],
       };
+      const hasOpenNotice =
+        (stage === "opened" || stage === "acted") &&
+        noticeScreen === "detail" &&
+        Boolean(selectedMobileNotice);
       setSentNotice(newNotice);
-      setSelectedMobileNotice(newNotice);
-      setNoticeScreen("detail");
       setNoticePage(1);
       setNoticesList((prev) =>
         noticePinned ? [newNotice, ...prev] : [...prev.filter((n) => n.pinned), newNotice, ...prev.filter((n) => !n.pinned)]
       );
+      if (hasOpenNotice) {
+        showNoticeToast(newNotice);
+      } else {
+        setSelectedMobileNotice(newNotice);
+        setNoticeScreen("detail");
+        dismissNoticeToast();
+      }
       // Clear notice form after sending
       setNoticeTitle("");
       setNoticeCategory("Maintenance");
@@ -1032,9 +1077,9 @@ export function PollNoticeSection({ mode = "poll" }) {
               >
                 <div className="flex flex-col items-center">
                   <div className="text-5xl font-light tracking-tight text-white/55 tabular-nums">
-                    11:40
+                    {clockText}
                   </div>
-                  <div className="mt-1.5 text-xs font-medium text-white/40">Fri, 18 Dec</div>
+                  <div className="mt-1.5 text-xs font-medium text-white/40">{shortDateText}</div>
                 </div>
               </motion.div>
             ) : stage === "sent" ? (
@@ -1059,9 +1104,9 @@ export function PollNoticeSection({ mode = "poll" }) {
                 <div className="relative z-10 mt-5 flex flex-col items-center text-center">
                   <Lock className="mb-1.5 h-4 w-4 text-white/75" />
                   <div className="text-5xl font-light tracking-tight text-[#f4ede4] tabular-nums">
-                    11:40
+                    {clockText}
                   </div>
-                  <div className="mt-1 text-xs font-medium text-[#d8cfc5]">Fri, 18 Dec</div>
+                  <div className="mt-1 text-xs font-medium text-[#d8cfc5]">{shortDateText}</div>
                 </div>
 
                 {/* Lock Screen Notification */}
@@ -1356,7 +1401,7 @@ export function PollNoticeSection({ mode = "poll" }) {
                       const timeLabel =
                         item.mobileMeta?.split(" · ")[0] ||
                         item.meta?.split(" · ")[0] ||
-                        "18 Dec, 11:40 am";
+                        currentDateTime;
                       return (
                         <button
                           key={item.id}
@@ -1458,7 +1503,7 @@ export function PollNoticeSection({ mode = "poll" }) {
                   </h4>
 
                   <p className="mt-1.5 text-[10px] text-[#9eb0ad]">
-                    {activeMobileNotice?.mobileMeta || activeMobileNotice?.meta || "18 Dec, 11:40 am · My Society Management"}
+                    {activeMobileNotice?.mobileMeta || activeMobileNotice?.meta || `${currentDateTime} · My Society Management`}
                   </p>
 
                   <p className="mt-3.5 whitespace-pre-line text-[11.5px] leading-relaxed text-[#e6ecea]">
@@ -1502,6 +1547,64 @@ export function PollNoticeSection({ mode = "poll" }) {
                   })()}
                 </div>
               </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* In-app Heads-Up Notification Banner (auto-dismisses after 5s) */}
+          <AnimatePresence>
+            {!isPoll && noticeToast && (
+              <motion.button
+                key={`notice-toast-${noticeToast.id}`}
+                type="button"
+                onClick={() => {
+                  setSelectedMobileNotice(noticeToast);
+                  setNoticeScreen("detail");
+                  dismissNoticeToast();
+                }}
+                initial={{ opacity: 0, y: -24, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -24, scale: 0.96 }}
+                transition={{ type: "spring", stiffness: 320, damping: 26 }}
+                className="group absolute inset-x-2.5 top-8 z-40 cursor-pointer rounded-[22px] border border-white/10 bg-[#1e1c1a]/95 px-3 py-2.5 text-left shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-xl transition hover:bg-[#25221f]/95"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#19b5a3]">
+                    <SocietyBadgeIcon className="h-3.5 w-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-1 text-[11px] leading-tight">
+                      <span className="min-w-0 truncate font-semibold text-[#ede4da]">
+                        {noticeToast.title}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-[9.5px] text-[#c7bdb3]">
+                        · now
+                      </span>
+                      <Bell className="h-2.5 w-2.5 shrink-0 fill-[#ede4da] text-[#ede4da]" />
+                    </div>
+                    <p className="mt-0.5 truncate text-[10px] leading-snug text-[#dcd3c9]">
+                      {noticeToast.body}
+                    </p>
+                  </div>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Dismiss notification"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      dismissNoticeToast();
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.stopPropagation();
+                        dismissNoticeToast();
+                      }
+                    }}
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#463d37] text-[#f4ede4] transition hover:bg-[#574c45]"
+                  >
+                    <X className="h-3 w-3" />
+                  </span>
+                </div>
+              </motion.button>
             )}
           </AnimatePresence>
         </MobilePhoneFrame>
