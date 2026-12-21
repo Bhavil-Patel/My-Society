@@ -1,24 +1,8 @@
 import { forwardRef, useEffect, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Lock, Wifi } from "lucide-react";
+import { CheckCircle2, ChevronDown, Lock } from "lucide-react";
 import { drawResidentHome3D } from "../3DModels/ResidentHome3D";
+import { MobilePhoneFrame, SocietyBadgeIcon } from "../Community/DeviceFrames";
 import { VisitorPortrait } from "./VisitorScreens";
-
-function SocietyHomeIcon({ className = "h-4 w-4" }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M3 10.5L12 3.5L21 10.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10.5Z"
-        stroke="#0b2421"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <rect x="8.2" y="11" width="3" height="3" rx="0.4" fill="#0b2421" />
-      <rect x="12.8" y="11" width="3" height="3" rx="0.4" fill="#0b2421" />
-      <rect x="8.2" y="15.5" width="3" height="3" rx="0.4" fill="#0b2421" />
-      <rect x="12.8" y="15.5" width="3" height="3" rx="0.4" fill="#0b2421" />
-    </svg>
-  );
-}
 
 export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
   { notified = false, selectedRole = "resident" },
@@ -112,17 +96,6 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
       className="pointer-events-none absolute inset-0 z-50 overflow-hidden bg-[#efe6d8] opacity-0"
       aria-hidden={!notified}
     >
-      <style>{`
-        @keyframes phoneVibrateOnce {
-          0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-          15% { transform: translate3d(-2.5px, 0.5px, 0) rotate(-0.55deg); }
-          30% { transform: translate3d(2.5px, -0.5px, 0) rotate(0.55deg); }
-          45% { transform: translate3d(-2px, 0.5px, 0) rotate(-0.4deg); }
-          60% { transform: translate3d(2px, -0.5px, 0) rotate(0.4deg); }
-          75% { transform: translate3d(-1px, 0, 0) rotate(-0.2deg); }
-          90% { transform: translate3d(1px, 0, 0) rotate(0.2deg); }
-        }
-      `}</style>
       {/* Full-screen 3D Living Room Canvas */}
       <canvas
         ref={canvasRef}
@@ -139,30 +112,16 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
               : "translate-y-8 scale-95 opacity-0"
           }`}
         >
-          {/* Phone Outer Frame (matches MobileGuardPreview frame, vibrates once on single notification) */}
-          <div
-            className="overflow-hidden rounded-[2rem] border-[5px] border-[#0b191c] bg-[#061316] p-1 shadow-[0_28px_70px_rgba(2,21,22,0.65)] ring-1 ring-[#8ff3e4]/25"
-            style={{
-              animation: notified
-                ? "phoneVibrateOnce 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.2s 1 both"
-                : "none",
-            }}
+          <MobilePhoneFrame
+            vibrateKey={notified ? 1 : 0}
+            time={selectedRole === "visitor" ? "1:55" : "11:40"}
+            battery={selectedRole === "visitor" ? "11%" : "84%"}
+            darkStatusBar
+            className="!w-full"
           >
             {/* Screen */}
             {selectedRole === "visitor" ? (
-              <div className="relative flex h-[min(56dvh,400px)] flex-col overflow-hidden rounded-[1.55rem] bg-[#0a0b0c] text-slate-900 sm:h-[490px]">
-                {/* Android Status Bar */}
-                <div className="relative z-20 flex items-center justify-between px-4 pt-2 pb-1 text-[10px] font-semibold text-white/90">
-                  <span>1:55</span>
-                  <span className="pointer-events-none absolute top-2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#0b191c] ring-1 ring-white/10" />
-                  <div className="flex items-center gap-1.5">
-                    <Wifi className="h-3 w-3" />
-                    <span className="rounded-sm border border-current px-1 text-[8px] leading-tight">
-                      11%
-                    </span>
-                  </div>
-                </div>
-
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#0a0b0c] pt-6 text-slate-900">
                 {/* Centered Visitor Approval Modal */}
                 <div className="flex flex-1 items-center justify-center px-4 pb-4">
                   <div className="w-full rounded-[24px] bg-white px-4 py-5 text-center shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
@@ -213,7 +172,7 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
               </div>
             ) : (
             /* Lock Screen */
-            <div className="relative flex h-[min(56dvh,400px)] flex-col overflow-hidden rounded-[1.55rem] bg-[#111010] text-white sm:h-[490px]">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#111010] pt-6 text-white">
               {/* Moody Bokeh Wallpaper */}
               <div
                 className="pointer-events-none absolute inset-0"
@@ -222,19 +181,6 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
                     "radial-gradient(circle at 18% 12%, rgba(234,179,8,0.28), transparent 42%), radial-gradient(circle at 48% 8%, rgba(34,197,94,0.22), transparent 40%), radial-gradient(circle at 82% 14%, rgba(239,68,68,0.24), transparent 42%), radial-gradient(circle at 22% 88%, rgba(59,130,246,0.24), transparent 45%), radial-gradient(circle at 78% 88%, rgba(245,158,11,0.22), transparent 45%), linear-gradient(180deg, #1b1918 0%, #0e0d0c 100%)",
                 }}
               />
-
-              {/* Android Status Bar (matches MobileGuardPreview) */}
-              <div className="relative z-20 flex items-center justify-between px-4 pt-2 pb-1 text-[10px] font-semibold text-white/90">
-                <span>11:40</span>
-                {/* Camera Punch-hole */}
-                <span className="pointer-events-none absolute top-2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#0b191c] ring-1 ring-white/10" />
-                <div className="flex items-center gap-1.5">
-                  <Wifi className="h-3 w-3" />
-                  <span className="rounded-sm border border-current px-1 text-[8px] leading-tight">
-                    84%
-                  </span>
-                </div>
-              </div>
 
               {/* Lock Icon + Clock */}
               <div className="relative z-10 mt-3 flex flex-col items-center text-center sm:mt-7">
@@ -258,7 +204,7 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
                 <div className="flex items-center gap-2.5 rounded-[22px] border border-white/10 bg-[#1a1816]/90 px-3 py-2.5 shadow-[0_14px_34px_rgba(0,0,0,0.48)] backdrop-blur-xl">
                   {/* Left Teal Circular Badge */}
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#10a392] shadow-[inset_0_1px_1px_rgba(255,255,255,0.3)]">
-                    <SocietyHomeIcon className="h-4 w-4" />
+                    <SocietyBadgeIcon className="h-4 w-4" />
                   </div>
 
                   {/* Notification Text */}
@@ -290,7 +236,7 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
               </div>
             </div>
             )}
-          </div>
+          </MobilePhoneFrame>
         </div>
       </div>
     </div>

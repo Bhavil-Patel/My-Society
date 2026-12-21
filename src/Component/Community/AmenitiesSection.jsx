@@ -67,7 +67,7 @@ function GPayLogo({ className = "h-5" }) {
 }
 
 export function AmenitiesSection() {
-  const [selectedAmenity, setSelectedAmenity] = useState(AMENITIES[0]);
+  const [selectedAmenity, setSelectedAmenity] = useState(null);
   const [selectedDate, setSelectedDate] = useState("Sun, 20 Dec");
   // stage: "browse" | "gpay-sheet" | "gpay-processing" | "gpay-success" | "confirmed"
   const [stage, setStage] = useState("browse");
@@ -95,6 +95,7 @@ export function AmenitiesSection() {
   };
 
   const handlePlayFullDemo = () => {
+    if (!selectedAmenity) setSelectedAmenity(AMENITIES[0]);
     clearTimers();
     setAutoPlaying(true);
     setStage("browse");
@@ -164,7 +165,7 @@ export function AmenitiesSection() {
           {/* Amenity Cards */}
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {AMENITIES.map((item) => {
-              const active = selectedAmenity.id === item.id;
+              const active = selectedAmenity?.id === item.id;
               return (
                 <button
                   key={item.id}
@@ -235,6 +236,27 @@ export function AmenitiesSection() {
           <div className="relative flex flex-1 flex-col overflow-hidden bg-[#eef9f7] text-left text-slate-900">
             {/* Base Booking Screen (visible in browse & behind gpay-sheet) */}
             {(stage === "browse" || stage === "gpay-sheet" || stage === "gpay-processing") && (
+              !selectedAmenity ? (
+                <div className="flex flex-1 flex-col px-3.5 pt-2 pb-3.5">
+                  <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>Book Amenity</span>
+                    </div>
+                    <span className="rounded-full bg-[#0d9488]/15 px-2 py-0.5 text-[9px] font-bold text-[#0b4a4d]">
+                      A-101
+                    </span>
+                  </div>
+                  <div className="mt-6 rounded-xl border border-dashed border-slate-300/90 bg-white/60 px-4 py-10 text-center">
+                    <p className="text-[11px] font-bold text-slate-900">
+                      No amenity selected
+                    </p>
+                    <p className="mt-1 text-[9.5px] text-slate-500">
+                      Pick an amenity on the left to preview booking &amp; GPay payment.
+                    </p>
+                  </div>
+                </div>
+              ) : (
               <div className="flex flex-1 flex-col px-3.5 pt-2 pb-3.5">
                 <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
@@ -309,6 +331,7 @@ export function AmenitiesSection() {
                   <span>Book &amp; Pay ₹{selectedAmenity.price}</span>
                 </button>
               </div>
+              )
             )}
 
             {/* GPay Bottom Sheet Overlay */}

@@ -6,8 +6,8 @@ import {
   ClipboardList,
   Flashlight,
   Keyboard,
-  Wifi,
 } from "lucide-react";
+import { MobilePhoneFrame } from "../Community/DeviceFrames";
 import { AppHome, ParcelScreens } from "./ParcelScreens";
 import { VisitorScreens } from "./VisitorScreens";
 
@@ -31,22 +31,9 @@ export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
       className="pointer-events-none absolute inset-x-3 bottom-3 z-20 mx-auto w-[min(78vw,270px)] opacity-0 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:mx-0 sm:w-[270px] lg:inset-y-0 lg:right-8 lg:my-auto lg:h-fit lg:w-[285px] xl:right-14"
       aria-live="polite"
     >
-      {/* Phone Outer Frame */}
-      <div className="overflow-hidden rounded-[2rem] border-[5px] border-[#0b191c] bg-[#061316] p-1 shadow-[0_28px_70px_rgba(2,21,22,0.65)] ring-1 ring-[#8ff3e4]/25">
+      <MobilePhoneFrame time="11:39" battery="73%" darkStatusBar={false} className="!w-full">
         {/* Screen */}
-        <div className="relative flex h-[470px] flex-col overflow-hidden rounded-[1.55rem] bg-[#eef9f7] text-slate-900 sm:h-[490px]">
-          {/* Android Status Bar */}
-          <div className="relative z-20 flex items-center justify-between bg-[#eef9f7] px-4 pt-2 pb-1 text-[10px] font-semibold text-slate-800">
-            <span>11:39</span>
-            {/* Camera Punch-hole */}
-            <span className="pointer-events-none absolute top-2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#0b191c] ring-1 ring-white/10" />
-            <div className="flex items-center gap-1.5">
-              <Wifi className="h-3 w-3" />
-              <span className="rounded-sm border border-current px-1 text-[8px] leading-tight">
-                73%
-              </span>
-            </div>
-          </div>
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#eef9f7] pt-6 text-slate-900">
 
           {/* App home (no wallpaper) */}
           {(step === "home" || step === "app") && (
@@ -171,7 +158,7 @@ export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
             </div>
           )}
         </div>
-      </div>
+      </MobilePhoneFrame>
     </div>
   );
 });

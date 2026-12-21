@@ -1,23 +1,16 @@
 import { forwardRef } from "react";
 import {
   Activity,
-  Building2,
   Calendar,
-  Camera,
   Car,
   ChevronDown,
   Download,
-  FileSpreadsheet,
-  HelpCircle,
   LayoutGrid,
-  Megaphone,
   Plus,
   Search,
-  Settings,
-  Users,
   Video,
-  Vote,
 } from "lucide-react";
+import { ComputerMonitorFrame } from "../Community/DeviceFrames";
 
 const PREVIOUS_LOGS = [
   {
@@ -109,13 +102,11 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
       className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#021516]/35 px-3 pt-14 opacity-0 backdrop-blur-xl backdrop-saturate-150 sm:px-6 sm:pt-0"
       aria-live="polite"
     >
-      <div className="max-h-[calc(100dvh-5rem)] w-full max-w-[820px] overflow-y-auto sm:max-h-none sm:overflow-visible">
-        {/* Computer Monitor Bezel */}
-        <div className="overflow-hidden rounded-2xl border-[6px] border-[#0b2528] bg-[#f4fbfa] shadow-[0_32px_90px_rgba(2,21,22,0.75)] ring-1 ring-[#8ff3e4]/35">
-          {/* App Layout: Left Mint Sidebar + Main Content */}
-          <div className="flex min-h-[380px] sm:min-h-[420px]">
+      <ComputerMonitorFrame>
+          {/* App Layout */}
+          <div className="flex min-h-full flex-1">
 
-            {/* Right Main Panel */}
+            {/* Main Panel */}
             <div className="flex min-w-0 flex-1 flex-col bg-gradient-to-br from-[#f5fcfb] via-[#f8fafc] to-[#ebf4ff]">
               {/* Page Body */}
               <div className="flex-1 p-3 sm:p-4">
@@ -335,14 +326,7 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Computer Monitor Stand */}
-        <div className="mx-auto flex flex-col items-center">
-          <div className="h-5 w-16 bg-gradient-to-b from-[#0b2528] to-[#05181a]" />
-          <div className="h-2 w-40 rounded-full bg-[#0b2528] shadow-[0_10px_25px_rgba(2,21,22,0.6)] ring-1 ring-white/10" />
-        </div>
-      </div>
+      </ComputerMonitorFrame>
     </div>
   );
 });
