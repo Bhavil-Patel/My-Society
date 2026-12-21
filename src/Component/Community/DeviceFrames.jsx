@@ -57,7 +57,7 @@ export function MobilePhoneFrame({
               }`}
           >
             <span className={showStatusBar ? "opacity-100" : "opacity-0"}>{displayTime}</span>
-            <span className="pointer-events-none absolute top-2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-[#0b191c] ring-1 ring-white/10" />
+            <span className="pointer-events-none absolute top-2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full bg-black ring-1 ring-white/10" />
             <div className={`flex items-center gap-1.5 ${showStatusBar ? "opacity-100" : "opacity-0"}`}>
               <Wifi className="h-3 w-3" />
               <span className="rounded-sm border border-current px-1 text-[8px] leading-tight">

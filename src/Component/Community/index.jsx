@@ -110,10 +110,17 @@ export default function Community() {
               transition={{ duration: 0.25, ease: "easeOut" }}
             >
               {(selectedCommunity === "poll" || selectedCommunity === "notice") && (
-                <PollNoticeSection mode={selectedCommunity} />
+                <PollNoticeSection
+                  mode={selectedCommunity}
+                  onSelectCommunity={setSelectedCommunity}
+                />
               )}
-              {selectedCommunity === "helpdesk" && <HelpDeskSection />}
-              {selectedCommunity === "amenities" && <AmenitiesSection />}
+              {selectedCommunity === "helpdesk" && (
+                <HelpDeskSection onSelectCommunity={setSelectedCommunity} />
+              )}
+              {selectedCommunity === "amenities" && (
+                <AmenitiesSection onSelectCommunity={setSelectedCommunity} />
+              )}
             </motion.div>
           </AnimatePresence>
         </div>

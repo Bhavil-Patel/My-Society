@@ -52,7 +52,12 @@ const MOBILE_BG_STYLE = {
     "radial-gradient(circle at 22% 8%, #105546 0%, rgba(16,85,70,0) 48%), linear-gradient(180deg, #0b3c32 0%, #0d2124 44%, #0f1621 100%)",
 };
 
-const COMMUNITY_PILLS = ["Notices", "Polls", "Helpdesk", "Amenities"];
+const COMMUNITY_PILLS = [
+  { id: "notice", label: "Notices" },
+  { id: "poll", label: "Polls" },
+  { id: "helpdesk", label: "Helpdesk" },
+  { id: "amenities", label: "Amenities" },
+];
 
 const BOTTOM_NAV_ITEMS = [
   { id: "home", label: "Home", icon: Home },
@@ -64,7 +69,7 @@ const BOTTOM_NAV_ITEMS = [
 
 const PAGE_SIZE = 9;
 
-export function HelpDeskSection() {
+export function HelpDeskSection({ onSelectCommunity }) {
   const [categories, setCategories] = useState(INITIAL_CATEGORIES);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [adminTab, setAdminTab] = useState("complaints");
@@ -508,18 +513,20 @@ export function HelpDeskSection() {
                     {/* Sub-tabs */}
                     <div className="grid grid-cols-4 gap-1.5">
                       {COMMUNITY_PILLS.map((pill) => {
-                        const active = pill === "Helpdesk";
+                        const active = pill.id === "helpdesk";
                         return (
-                          <span
-                            key={pill}
-                            className={`rounded-lg py-1.5 text-center text-[9.5px] font-medium transition ${
+                          <button
+                            key={pill.id}
+                            type="button"
+                            onClick={() => onSelectCommunity?.(pill.id)}
+                            className={`cursor-pointer rounded-lg py-1.5 text-center text-[9.5px] font-medium transition ${
                               active
                                 ? "bg-[#6ee2c5] text-[#06241d] font-semibold"
-                                : "border border-white/[0.08] bg-white/[0.05] text-white/85"
+                                : "border border-white/[0.08] bg-white/[0.05] text-white/85 hover:bg-white/[0.1] hover:text-white"
                             }`}
                           >
-                            {pill}
-                          </span>
+                            {pill.label}
+                          </button>
                         );
                       })}
                     </div>

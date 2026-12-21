@@ -475,7 +475,7 @@ export function drawPhone3D(ctx, {
   ctx.beginPath();
   ctx.arc(cam.sx, cam.sy, 1.4 * scale, 0, Math.PI * 2);
   ctx.fill();
-  fillPoly(ctx, [screenPts[0], P(0.03, 0.033, -0.22), P(-0.06, 0.033, 0.22), screenPts[3]], "rgba(255,255,255,0.06)");
+  fillPoly(ctx, [screenPts[0], P(0.03, 0.033, -0.22), P(-0.06, 0.033, 0.22), screenPts[3]], "rgba(0, 0, 0, 0.06)");
 }
 
 /* ------------------------------------------------------------------ */

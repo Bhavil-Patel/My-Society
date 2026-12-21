@@ -38,7 +38,7 @@ function formatClose(dateStr) {
 }
 
 
-export function PollNoticeSection({ mode = "poll" }) {
+export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   const isPoll = mode === "poll";
   const now = useCurrentTime();
   const clockText = formatClock(now);
@@ -1176,18 +1176,34 @@ export function PollNoticeSection({ mode = "poll" }) {
 
                 {/* Community Sub-Tabs */}
                 <div className="flex items-center gap-1.5 pb-2.5">
-                  <span className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80">
+                  <button
+                    type="button"
+                    onClick={() => onSelectCommunity?.("notice")}
+                    className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  >
                     Notices
-                  </span>
-                  <span className="rounded-lg bg-[#3de0c6] px-2.5 py-1 text-[9.5px] font-bold text-[#03221f] shadow-[0_2px_10px_rgba(61,224,198,0.25)]">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCommunity?.("poll")}
+                    className="cursor-pointer rounded-lg bg-[#3de0c6] px-2.5 py-1 text-[9.5px] font-bold text-[#03221f] shadow-[0_2px_10px_rgba(61,224,198,0.25)]"
+                  >
                     {unvotedCount > 0 ? `Polls (${unvotedCount})` : "Polls"}
-                  </span>
-                  <span className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCommunity?.("helpdesk")}
+                    className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  >
                     Helpdesk
-                  </span>
-                  <span className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCommunity?.("amenities")}
+                    className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  >
                     Amenities
-                  </span>
+                  </button>
                 </div>
 
                 {/* Scrollable Polls Feed */}
@@ -1369,18 +1385,34 @@ export function PollNoticeSection({ mode = "poll" }) {
 
                 {/* Community Sub-Tabs */}
                 <div className="flex items-center gap-1.5 pb-2.5">
-                  <span className="rounded-lg bg-[#3de0c6] px-2.5 py-1 text-[9.5px] font-bold text-[#03221f] shadow-[0_2px_10px_rgba(61,224,198,0.25)]">
+                  <button
+                    type="button"
+                    onClick={() => onSelectCommunity?.("notice")}
+                    className="cursor-pointer rounded-lg bg-[#3de0c6] px-2.5 py-1 text-[9.5px] font-bold text-[#03221f] shadow-[0_2px_10px_rgba(61,224,198,0.25)]"
+                  >
                     Notices
-                  </span>
-                  <span className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCommunity?.("poll")}
+                    className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  >
                     Polls
-                  </span>
-                  <span className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCommunity?.("helpdesk")}
+                    className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  >
                     Helpdesk
-                  </span>
-                  <span className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80">
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCommunity?.("amenities")}
+                    className="cursor-pointer rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-[9.5px] font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+                  >
                     Amenities
-                  </span>
+                  </button>
                 </div>
 
                 {/* Scrollable Notices Feed */}
