@@ -19,7 +19,6 @@ export function SocietyBadgeIcon({ className = "h-4 w-4" }) {
 
 export function MobilePhoneFrame({
   children,
-  vibrateKey = 0,
   time = "11:40",
   battery = "84%",
   darkStatusBar = true,
@@ -39,26 +38,8 @@ export function MobilePhoneFrame({
       data-dpr={dpr}
       data-resolution={`${physicalWidth}x${physicalHeight}`}
     >
-      <style>{`
-        @keyframes communityPhoneVibrate {
-          0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-          15% { transform: translate3d(-2.5px, 0.5px, 0) rotate(-0.6deg); }
-          30% { transform: translate3d(2.5px, -0.5px, 0) rotate(0.6deg); }
-          45% { transform: translate3d(-2px, 0.5px, 0) rotate(-0.4deg); }
-          60% { transform: translate3d(2px, -0.5px, 0) rotate(0.4deg); }
-          75% { transform: translate3d(-1px, 0, 0) rotate(-0.2deg); }
-          90% { transform: translate3d(1px, 0, 0) rotate(0.2deg); }
-        }
-      `}</style>
       <div
-        key={vibrateKey}
         className="overflow-hidden rounded-[2.2rem] border-[3px] border-[#0b191c] bg-[#061316] p-1 shadow-[0_28px_70px_rgba(2,21,22,0.65)] ring-1 ring-[#8ff3e4]/25"
-        style={{
-          animation:
-            vibrateKey > 0
-              ? "communityPhoneVibrate 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) 1 both"
-              : "none",
-        }}
       >
         <div
           className="relative flex w-full flex-col overflow-hidden rounded-[1.75rem] bg-black antialiased"
@@ -93,7 +74,7 @@ export function MobilePhoneFrame({
 export function ComputerMonitorFrame({ children, className = "" }) {
   return (
     <div className={`mx-auto w-full max-w-[800px] ${className}`}>
-      <div className="flex h-[350px] w-full flex-col overflow-hidden rounded-2xl border-[6px] border-[#0b2528] bg-[#f4fbfa] shadow-[0_28px_80px_rgba(2,21,22,0.7)] ring-1 ring-[#8ff3e4]/30">
+      <div className="flex h-[400px] w-full flex-col overflow-hidden rounded-2xl border-[6px] border-[#0b2528] bg-[#f4fbfa] shadow-[0_28px_80px_rgba(2,21,22,0.7)] ring-1 ring-[#8ff3e4]/30">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {children}
         </div>
