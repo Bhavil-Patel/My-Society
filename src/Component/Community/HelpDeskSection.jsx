@@ -526,11 +526,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                             key={pill.id}
                             type="button"
                             onClick={() => onSelectCommunity?.(pill.id)}
-                            className={`cursor-pointer rounded-lg py-1.5 text-center text-[9.5px] font-medium transition ${
-                              active
-                                ? "bg-[#6ee2c5] text-[#06241d] font-semibold"
-                                : "border border-white/[0.08] bg-white/[0.05] text-white/85 hover:bg-white/[0.1] hover:text-white"
-                            }`}
+                            className={`cursor-pointer rounded-lg py-1.5 text-center text-[9.5px] font-medium transition ${active
+                              ? "bg-[#6ee2c5] text-[#06241d] font-semibold"
+                              : "border border-white/[0.08] bg-white/[0.05] text-white/85 hover:bg-white/[0.1] hover:text-white"
+                              }`}
                           >
                             {pill.label}
                           </button>
@@ -580,9 +579,8 @@ export function HelpDeskSection({ onSelectCommunity }) {
                                 {t.updated}
                               </div>
                               <span
-                                className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[8.5px] font-medium ${
-                                  MOBILE_STATUS_BADGE[t.status] || MOBILE_STATUS_BADGE.Open
-                                }`}
+                                className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[8.5px] font-medium ${MOBILE_STATUS_BADGE[t.status] || MOBILE_STATUS_BADGE.Open
+                                  }`}
                               >
                                 {t.status}
                               </span>
@@ -602,9 +600,8 @@ export function HelpDeskSection({ onSelectCommunity }) {
                         return (
                           <div
                             key={item.id}
-                            className={`flex flex-col items-center gap-0.5 ${
-                              item.active ? "text-[#6ee2c5]" : "text-white/55"
-                            }`}
+                            className={`flex flex-col items-center gap-0.5 ${item.active ? "text-[#6ee2c5]" : "text-white/55"
+                              }`}
                           >
                             <Icon className="h-3.5 w-3.5" />
                             <span className="truncate text-[7px] font-medium">
@@ -659,11 +656,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                               key={cat.id}
                               type="button"
                               onClick={() => setCategory(cat.id)}
-                              className={`rounded-lg px-2.5 py-1.5 text-[10px] font-medium transition ${
-                                active
-                                  ? "bg-[#6ee2c5] font-semibold text-[#06241d]"
-                                  : "border border-white/[0.08] bg-white/[0.06] text-white/90 hover:bg-white/[0.1]"
-                              }`}
+                              className={`rounded-lg px-2.5 py-1.5 text-[10px] font-medium transition ${active
+                                ? "bg-[#6ee2c5] font-semibold text-[#06241d]"
+                                : "border border-white/[0.08] bg-white/[0.06] text-white/90 hover:bg-white/[0.1]"
+                                }`}
                             >
                               {cat.name}
                             </button>
@@ -685,11 +681,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                               key={loc}
                               type="button"
                               onClick={() => setLocationChoice(loc)}
-                              className={`rounded-lg px-2.5 py-1.5 text-[10px] font-medium transition ${
-                                active
-                                  ? "bg-[#6ee2c5] font-semibold text-[#06241d]"
-                                  : "border border-white/[0.08] bg-white/[0.06] text-white/90 hover:bg-white/[0.1]"
-                              }`}
+                              className={`rounded-lg px-2.5 py-1.5 text-[10px] font-medium transition ${active
+                                ? "bg-[#6ee2c5] font-semibold text-[#06241d]"
+                                : "border border-white/[0.08] bg-white/[0.06] text-white/90 hover:bg-white/[0.1]"
+                                }`}
                             >
                               {loc}
                             </button>
@@ -795,10 +790,9 @@ export function HelpDeskSection({ onSelectCommunity }) {
                   {/* Body */}
                   <div className="flex flex-1 min-h-0 flex-col overflow-y-auto px-3.5 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <span
-                      className={`w-fit rounded-full px-2 py-0.5 text-[8.5px] font-medium ${
-                        MOBILE_STATUS_BADGE[activeMobileTicket.status] ||
+                      className={`w-fit rounded-full px-2 py-0.5 text-[8.5px] font-medium ${MOBILE_STATUS_BADGE[activeMobileTicket.status] ||
                         MOBILE_STATUS_BADGE.Open
-                      }`}
+                        }`}
                     >
                       {activeMobileTicket.status}
                     </span>
@@ -877,11 +871,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                                 className="transition hover:scale-110 active:scale-95"
                               >
                                 <Star
-                                  className={`h-5 w-5 transition ${
-                                    active
-                                      ? "fill-amber-400 text-amber-400"
-                                      : "text-white/55"
-                                  }`}
+                                  className={`h-5 w-5 transition ${active
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "text-white/55"
+                                    }`}
                                 />
                               </button>
                             );
@@ -899,11 +892,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                         <button
                           type="button"
                           onClick={handleCloseAndRate}
-                          className={`mt-2 w-full rounded-lg py-2 text-[10.5px] font-semibold transition active:scale-[0.98] ${
-                            ratingValue > 0
-                              ? "bg-[#6ee2c5] text-[#06241d] hover:bg-[#5cd8b9]"
-                              : "bg-[#3f857b] text-[#0d2824] hover:bg-[#49968b]"
-                          }`}
+                          className={`mt-2 w-full rounded-lg py-2 text-[10.5px] font-semibold transition active:scale-[0.98] ${ratingValue > 0
+                            ? "bg-[#6ee2c5] text-[#06241d] hover:bg-[#5cd8b9]"
+                            : "bg-[#3f857b] text-[#0d2824] hover:bg-[#49968b]"
+                            }`}
                         >
                           Close And Rate
                         </button>
@@ -938,11 +930,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                         <button
                           type="button"
                           onClick={handleMobileAddComment}
-                          className={`mt-2 w-full rounded-lg border py-2 text-[10.5px] font-medium transition ${
-                            mobileComment.trim()
-                              ? "border-[#6ee2c5]/50 bg-[#6ee2c5]/20 text-[#6ee2c5] hover:bg-[#6ee2c5]/30"
-                              : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
-                          }`}
+                          className={`mt-2 w-full rounded-lg border py-2 text-[10.5px] font-medium transition ${mobileComment.trim()
+                            ? "border-[#6ee2c5]/50 bg-[#6ee2c5]/20 text-[#6ee2c5] hover:bg-[#6ee2c5]/30"
+                            : "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.08]"
+                            }`}
                         >
                           Send
                         </button>
@@ -1000,22 +991,20 @@ export function HelpDeskSection({ onSelectCommunity }) {
                 <button
                   type="button"
                   onClick={() => setAdminTab("complaints")}
-                  className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${
-                    adminTab === "complaints"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${adminTab === "complaints"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   Complaints
                 </button>
                 <button
                   type="button"
                   onClick={() => setAdminTab("categories")}
-                  className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${
-                    adminTab === "categories"
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  className={`rounded-md px-3 py-1 text-[11px] font-semibold transition ${adminTab === "categories"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   Categories
                 </button>
@@ -1093,13 +1082,12 @@ export function HelpDeskSection({ onSelectCommunity }) {
                                 <tr
                                   key={ticket.id}
                                   onClick={() => setSelectedTicketId(ticket.id)}
-                                  className={`cursor-pointer transition-colors hover:bg-white/60 ${
-                                    selectedTicketId === ticket.id
-                                      ? "bg-white/75"
-                                      : ticket.isNew
+                                  className={`cursor-pointer transition-colors hover:bg-white/60 ${selectedTicketId === ticket.id
+                                    ? "bg-white/75"
+                                    : ticket.isNew
                                       ? "bg-emerald-50/70"
                                       : ""
-                                  }`}
+                                    }`}
                                 >
                                   <td className="py-2 pl-3 pr-1 font-medium text-slate-700">
                                     {ticket.id}
@@ -1117,9 +1105,8 @@ export function HelpDeskSection({ onSelectCommunity }) {
                                   </td>
                                   <td className="py-2 px-2">
                                     <span
-                                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-bold leading-none ${
-                                        STATUS_BADGE[ticket.status] || STATUS_BADGE.Open
-                                      }`}
+                                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-bold leading-none ${STATUS_BADGE[ticket.status] || STATUS_BADGE.Open
+                                        }`}
                                     >
                                       {ticket.status}
                                     </span>
@@ -1148,11 +1135,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                               type="button"
                               disabled={safePage <= 1}
                               onClick={() => setPage((p) => Math.max(1, p - 1))}
-                              className={`inline-flex items-center gap-0.5 rounded-lg border px-2 py-1 text-[10px] font-medium transition ${
-                                safePage <= 1
-                                  ? "cursor-not-allowed border-slate-300/60 bg-white/25 text-slate-400"
-                                  : "border-slate-300/80 bg-white/60 text-slate-700 hover:bg-white"
-                              }`}
+                              className={`inline-flex items-center gap-0.5 rounded-lg border px-2 py-1 text-[10px] font-medium transition ${safePage <= 1
+                                ? "cursor-not-allowed border-slate-300/60 bg-white/25 text-slate-400"
+                                : "border-slate-300/80 bg-white/60 text-slate-700 hover:bg-white"
+                                }`}
                             >
                               <ChevronLeft className="h-3 w-3" />
                               Previous
@@ -1161,11 +1147,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                               type="button"
                               disabled={safePage >= totalPages}
                               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                              className={`inline-flex items-center gap-0.5 rounded-lg border px-2 py-1 text-[10px] font-medium transition ${
-                                safePage >= totalPages
-                                  ? "cursor-not-allowed border-slate-300/60 bg-white/25 text-slate-400"
-                                  : "border-slate-300/80 bg-white/60 text-slate-700 hover:bg-white"
-                              }`}
+                              className={`inline-flex items-center gap-0.5 rounded-lg border px-2 py-1 text-[10px] font-medium transition ${safePage >= totalPages
+                                ? "cursor-not-allowed border-slate-300/60 bg-white/25 text-slate-400"
+                                : "border-slate-300/80 bg-white/60 text-slate-700 hover:bg-white"
+                                }`}
                             >
                               Next
                               <ChevronRight className="h-3 w-3" />
@@ -1201,14 +1186,12 @@ export function HelpDeskSection({ onSelectCommunity }) {
                             className="flex shrink-0 items-center gap-2 text-xs font-medium text-slate-700"
                           >
                             <span
-                              className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${
-                                cat.shown ? "bg-[#0e7c7b]" : "bg-slate-300"
-                              }`}
+                              className={`relative inline-flex h-4 w-7 items-center rounded-full transition-colors ${cat.shown ? "bg-[#0e7c7b]" : "bg-slate-300"
+                                }`}
                             >
                               <span
-                                className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${
-                                  cat.shown ? "translate-x-3.5" : "translate-x-0.5"
-                                }`}
+                                className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${cat.shown ? "translate-x-3.5" : "translate-x-0.5"
+                                  }`}
                               />
                             </span>
                             <span className="w-11 text-left">
@@ -1232,11 +1215,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                         <button
                           type="submit"
                           disabled={!newCategoryName.trim()}
-                          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-white transition ${
-                            newCategoryName.trim()
-                              ? "bg-[#0e7c7b] shadow-sm hover:bg-[#0b6968]"
-                              : "cursor-not-allowed bg-[#72adaa]"
-                          }`}
+                          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-3 text-xs font-semibold text-white transition ${newCategoryName.trim()
+                            ? "bg-[#0e7c7b] shadow-sm hover:bg-[#0b6968]"
+                            : "cursor-not-allowed bg-[#72adaa]"
+                            }`}
                         >
                           <Plus className="h-3.5 w-3.5" />
                           Add
@@ -1398,11 +1380,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
                         <button
                           type="button"
                           onClick={() => handleSendReply(false)}
-                          className={`rounded-lg px-3 py-1.5 text-[10.5px] font-semibold text-white transition ${
-                            replyText.trim()
-                              ? "bg-[#0e7c7b] shadow-sm hover:bg-[#0b6968]"
-                              : "bg-[#6baea9] hover:bg-[#5c9e99]"
-                          }`}
+                          className={`rounded-lg px-3 py-1.5 text-[10.5px] font-semibold text-white transition ${replyText.trim()
+                            ? "bg-[#0e7c7b] shadow-sm hover:bg-[#0b6968]"
+                            : "bg-[#6baea9] hover:bg-[#5c9e99]"
+                            }`}
                         >
                           Send Reply
                         </button>

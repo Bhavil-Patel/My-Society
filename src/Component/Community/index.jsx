@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarCheck, HelpCircle, Megaphone, Vote } from "lucide-react";
-import { PollNoticeSection } from "./PollNoticeSection";
+import { PollSection } from "./PollSection";
+import { NoticeSection } from "./NoticeSection";
 import { HelpDeskSection } from "./HelpDeskSection";
 import { AmenitiesSection } from "./AmenitiesSection";
 
@@ -77,11 +78,10 @@ export default function Community() {
               return (
                 <label
                   key={option.id}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-all sm:px-5 sm:py-2.5 sm:text-sm ${
-                    checked
-                      ? "border-[#8ff3e4] bg-[#0fa3a8] text-white shadow-[0_10px_28px_rgba(15,163,168,0.38)]"
-                      : "border-white/15 bg-[#052326]/80 text-[#8ff3e4]/85 hover:border-[#8ff3e4]/45 hover:bg-[#073135]"
-                  }`}
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-all sm:px-5 sm:py-2.5 sm:text-sm ${checked
+                    ? "border-[#8ff3e4] bg-[#0fa3a8] text-white shadow-[0_10px_28px_rgba(15,163,168,0.38)]"
+                    : "border-white/15 bg-[#052326]/80 text-[#8ff3e4]/85 hover:border-[#8ff3e4]/45 hover:bg-[#073135]"
+                    }`}
                 >
                   <input
                     type="radio"
@@ -109,11 +109,11 @@ export default function Community() {
               exit={{ opacity: 0, y: -12 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
             >
-              {(selectedCommunity === "poll" || selectedCommunity === "notice") && (
-                <PollNoticeSection
-                  mode={selectedCommunity}
-                  onSelectCommunity={setSelectedCommunity}
-                />
+              {selectedCommunity === "poll" && (
+                <PollSection onSelectCommunity={setSelectedCommunity} />
+              )}
+              {selectedCommunity === "notice" && (
+                <NoticeSection onSelectCommunity={setSelectedCommunity} />
               )}
               {selectedCommunity === "helpdesk" && (
                 <HelpDeskSection onSelectCommunity={setSelectedCommunity} />
