@@ -34,6 +34,7 @@ export default function Hero({
   onScrollStateChange,
   introDone = true,
   navUnlockTrigger = 0,
+  customizationJumpTrigger = 0,
   restartTrigger = 0,
 }) {
   const rootRef = useRef(null);
@@ -79,6 +80,7 @@ export default function Hero({
     selectedRole,
     introDone,
     navUnlockTrigger,
+    customizationJumpTrigger,
     restartTrigger,
   });
 

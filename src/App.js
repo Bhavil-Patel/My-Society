@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './App.css';
 import Navbar from './Component/Common/Navbar';
 import Strip from './Component/Common/Strip';
@@ -7,13 +7,16 @@ import LandingPage from './Component/Intro/LandingPage';
 import Hero from './Component/Hero/Hero';
 import Community from './Component/Community';
 import Customization from './Component/Customization';
+import { setStepScrollLockBypass } from './Component/Community/useStepScrollLock';
 
 function App() {
   const [heroScrolled, setHeroScrolled] = useState(false);
   const [sectionsLoaded, setSectionsLoaded] = useState(false);
   const [introDone, setIntroDone] = useState(false);
   const [navUnlockTrigger, setNavUnlockTrigger] = useState(0);
+  const [customizationJumpTrigger, setCustomizationJumpTrigger] = useState(0);
   const [restartTrigger, setRestartTrigger] = useState(0);
+  const bypassCleanupRef = useRef(null);
 
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
@@ -73,19 +76,53 @@ function App() {
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       document.body.style.overscrollBehavior = '';
+      setStepScrollLockBypass(true);
       setNavUnlockTrigger((n) => n + 1);
+      if (id === 'customization') {
+        setCustomizationJumpTrigger((n) => n + 1);
+      }
+
+      if (bypassCleanupRef.current) {
+        bypassCleanupRef.current();
+        bypassCleanupRef.current = null;
+      }
+
+      const clearBypass = () => {
+        setStepScrollLockBypass(false);
+        window.removeEventListener('scrollend', onScrollEnd);
+        clearTimeout(fallbackTimer);
+        if (bypassCleanupRef.current === clearBypass) {
+          bypassCleanupRef.current = null;
+        }
+      };
+      const onScrollEnd = () => clearBypass();
+      const fallbackTimer = setTimeout(clearBypass, 1400);
+      window.addEventListener('scrollend', onScrollEnd, { once: true });
+      bypassCleanupRef.current = clearBypass;
+
       requestAnimationFrame(() => {
         document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       return;
     }
     if (id === 'top' || id === 'smart-gate') {
+      if (bypassCleanupRef.current) {
+        bypassCleanupRef.current();
+      }
       window.scrollTo({ top: 0, behavior: 'auto' });
       setRestartTrigger((n) => n + 1);
       return;
     }
     document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+
+  useEffect(() => {
+    return () => {
+      if (bypassCleanupRef.current) {
+        bypassCleanupRef.current();
+      }
+    };
+  }, []);
 
   return (
     <div id="top" className="App min-h-screen bg-[#021516] text-white">
@@ -95,6 +132,7 @@ function App() {
           onScrollStateChange={setHeroScrolled}
           introDone={introDone}
           navUnlockTrigger={navUnlockTrigger}
+          customizationJumpTrigger={customizationJumpTrigger}
           restartTrigger={restartTrigger}
         />
         <Community />

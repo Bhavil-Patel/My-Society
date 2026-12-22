@@ -30,6 +30,7 @@ export function useGateDrive({
     selectedRole = "resident",
     introDone = true,
     navUnlockTrigger = 0,
+    customizationJumpTrigger = 0,
     restartTrigger = 0,
 }) {
     const onChangeRef = useRef(onScrollStateChange);
@@ -39,6 +40,7 @@ export function useGateDrive({
     const introDoneRef = useRef(introDone);
     introDoneRef.current = introDone;
     const restartRef = useRef(null);
+    const fastCompleteRef = useRef(null);
 
     const getTotalStages = (role) => (role === "resident" ? 3 : 4);
     const [atGate, setAtGate] = useState(false);
@@ -88,6 +90,13 @@ export function useGateDrive({
             setScrolledPastHero(true);
         }
     }, [navUnlockTrigger]);
+
+    // Fast-complete Hero animations when jumping directly to Customization
+    useEffect(() => {
+        if (customizationJumpTrigger > 0) {
+            fastCompleteRef.current?.();
+        }
+    }, [customizationJumpTrigger]);
 
     // Restart Hero animation from the beginning when clicking the logo or "Smart Gate"
     useEffect(() => {
@@ -2448,10 +2457,101 @@ export function useGateDrive({
                 applyDriveSpeed();
                 driveTl.play(0);
             };
+
+            fastCompleteRef.current = () => {
+                clearLeavingHero();
+                clearHomeScrollGate();
+                scrollUpCooldownUntil = 0;
+                wasScrolledPastHero = true;
+                setScrolledPastHero(true);
+                observer?.disable();
+
+                const role = roleRef.current;
+                const finalStage = getTotalStages(role);
+
+                // Speed up any currently running timeline so it finishes swiftly, or jump completed state cleanly
+                const allTimelines = [
+                    driveTl,
+                    zoomTl,
+                    guardScanTl,
+                    serviceEntryTl,
+                    serviceHandoverTl,
+                    visitorEntryTl,
+                    visitorApprovedTl,
+                ];
+                allTimelines.forEach((tl) => {
+                    if (tl.isActive()) {
+                        tl.timeScale(10);
+                    }
+                    tl.pause(tl.duration(), true);
+                });
+
+                // Place world actors cleanly in their completed end-of-hero state
+                drive.u = 1;
+                carEnter.p = 1;
+                previewAnim.t = 1;
+                computerLogAnim.t = 1;
+                mobileAnim.t = 1;
+                carReachedGate = true;
+
+                if (role === "service-partner") {
+                    Object.assign(carState, exitServiceBikeState(1), {
+                        driver: true,
+                        bagOpen: 0,
+                        parcelInBag: false,
+                    });
+                    driverState.opacity = 0;
+                    societyState.barrierOpen = 0;
+                    societyState.guardInsideParcel = true;
+                } else {
+                    Object.assign(carState, getEnterSocietyState(1), {
+                        driver: true,
+                        doorOpen: 0,
+                    });
+                    driverState.opacity = 0;
+                    societyState.barrierOpen = 0;
+                }
+
+                guardState.opacity = 0;
+                guardState.photo = 0;
+                guardState.carryParcel = 0;
+                guardState.receiveParcel = 0;
+                societyState.guardInsideOpacity = 1;
+                societyState.guardInsideX = 0;
+                societyState.scanOpacity = 0;
+                societyState.barrierVerified = true;
+
+                gsap.set(copyRef.current, { opacity: 0, y: -18 });
+                gsap.set(previewRef.current, { opacity: 0 });
+                gsap.set(logCardRef.current, { opacity: 0 });
+                gsap.set(computerRef.current, { opacity: 0 });
+                if (mobileRef?.current) {
+                    gsap.set(mobileRef.current, { opacity: 0 });
+                }
+                if (residentHomeRef?.current) {
+                    gsap.set(residentHomeRef.current, { opacity: 0 });
+                }
+                gsap.set(sceneRef.current, { transformOrigin: "0 0", ...getCarFocusTransform(carState) });
+                renderCanvas();
+
+                stage = finalStage;
+                activeStage = 1;
+                setHeroStage(finalStage);
+                setAtGate(false);
+                setAtComputer(false);
+                setLogAdded(false);
+                setResidentNotified(false);
+                setPreviewState({ active: false, phase: "idle", scanProgress: 0 });
+                setMobileState({ active: false, step: "home", scanProgress: 0 });
+                onChangeRef.current?.(true);
+                markHeroComplete(true);
+                setScrollProgress(1);
+            };
         }, rootRef);
 
         return () => {
             restartRef.current = null;
+            fastCompleteRef.current = null;
             if (mobileRafId) {
                 cancelAnimationFrame(mobileRafId);
                 mobileRafId = 0;

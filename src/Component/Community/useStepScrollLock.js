@@ -11,15 +11,29 @@ const SCROLL_KEYS = new Set([
   "End",
 ]);
 
+let stepScrollLockBypass = false;
+
+export function setStepScrollLockBypass(bypass) {
+  stepScrollLockBypass = Boolean(bypass);
+}
+
 /**
  * Prevents wheel, touch, keyboard, and scrollbar advance scrolling
  * while the current step animation (`isAnimatingRef.current`) is running.
- * Scroll is immediately re-enabled when `isAnimatingRef.current` becomes false.
+ * Scroll is immediately re-enabled when `isAnimatingRef.current` becomes false
+ * or when a direct navbar jump bypasses step scroll locks.
  */
 export function useStepScrollLock(isAnimatingRef, lockedScrollYRef) {
   useEffect(() => {
+    const clearLockIfBypassed = () => {
+      if (!stepScrollLockBypass) return false;
+      isAnimatingRef.current = false;
+      if (lockedScrollYRef) lockedScrollYRef.current = null;
+      return true;
+    };
+
     const preventIfAnimating = (e) => {
-      if (!isAnimatingRef.current) return;
+      if (clearLockIfBypassed() || !isAnimatingRef.current) return;
       if (e.cancelable) {
         e.preventDefault();
       }
@@ -27,7 +41,7 @@ export function useStepScrollLock(isAnimatingRef, lockedScrollYRef) {
     };
 
     const preventKeyIfAnimating = (e) => {
-      if (!isAnimatingRef.current) return;
+      if (clearLockIfBypassed() || !isAnimatingRef.current) return;
       if (!SCROLL_KEYS.has(e.key)) return;
       const tag = e.target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -35,7 +49,7 @@ export function useStepScrollLock(isAnimatingRef, lockedScrollYRef) {
     };
 
     const clampScrollIfAnimating = () => {
-      if (!isAnimatingRef.current) return;
+      if (clearLockIfBypassed() || !isAnimatingRef.current) return;
       if (
         typeof lockedScrollYRef?.current === "number" &&
         Math.abs(window.scrollY - lockedScrollYRef.current) > 1
