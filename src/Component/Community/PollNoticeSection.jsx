@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
 import {
   ArrowLeft,
   Bell,
@@ -23,6 +23,45 @@ import { formatClock, formatDateTime, formatShortDayDate, useCurrentTime } from 
 const BUILDINGS = ["Tower A", "Tower B"];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const DEMO_POLL = {
+  question: "Exterior repaint colour for Tower A & B?",
+  details: "Choose the shade for next month's society repainting.",
+  options: ["Ivory Cream", "Warm Sandstone", "Sage Mist"],
+  pickIndex: 1, // Warm Sandstone
+};
+
+function getFutureIsoDate(daysAhead = 7) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function TapPulse({ active, className = "" }) {
+  if (!active) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 z-10 overflow-visible ${className}`}
+    >
+      <motion.span
+        initial={{ scale: 0.7, opacity: 0.9 }}
+        animate={{ scale: 1.45, opacity: 0 }}
+        transition={{ duration: 0.75, ease: "easeOut", repeat: 1 }}
+        className="absolute top-1/2 left-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#3de0c6] bg-[#3de0c6]/30"
+      />
+      <motion.span
+        initial={{ scale: 1 }}
+        animate={{ scale: [1, 0.78, 1] }}
+        transition={{ duration: 0.55, ease: "easeInOut" }}
+        className="absolute top-1/2 left-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_10px_rgba(61,224,198,0.9)] ring-2 ring-[#0b6e63]"
+      />
+    </span>
+  );
+}
 
 // "2026-12-25" -> "25 Dec, 11:59 pm"
 function formatClose(dateStr) {
@@ -50,7 +89,6 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   const [allowMultiple, setAllowMultiple] = useState(false);
   const [closeDate, setCloseDate] = useState("");
   const [audience, setAudience] = useState("whole"); // "whole" | "buildings"
-  const [chosenBuildings, setChosenBuildings] = useState(BUILDINGS);
   const [sentPoll, setSentPoll] = useState(null);
   const [sentPolls, setSentPolls] = useState([]);
   const [pollVotes, setPollVotes] = useState({});
@@ -81,8 +119,336 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   // Flow state: "idle" -> "sent" (lock screen) -> "opened" (app) -> "acted" (voted / acknowledged)
   const [stage, setStage] = useState("idle");
   const [showNewPollModal, setShowNewPollModal] = useState(false);
-  const [audienceError, setAudienceError] = useState("");
   const [noticeAudienceError, setNoticeAudienceError] = useState("");
+
+  // 5-step scroll-driven animation state (Poll mode)
+  const scrollTrackRef = useRef(null);
+  const pollModalRef = useRef(null);
+  const stepTimersRef = useRef([]);
+  const stepIntervalsRef = useRef([]);
+  const isAnimatingRef = useRef(false);
+  const currentStepRef = useRef(0);
+  const pendingStepRef = useRef(null);
+  const { scrollYProgress } = useScroll({
+    target: scrollTrackRef,
+    offset: ["start start", "end end"],
+  });
+  const [pollStep, setPollStep] = useState(0); // 0..5
+  const [pollAutoStep, setPollAutoStep] = useState("idle");
+  const targetCloseDate = useMemo(() => getFutureIsoDate(7), []);
+  const demoPollObj = useMemo(
+    () => ({
+      id: "poll-scroll-demo",
+      question: DEMO_POLL.question,
+      details: DEMO_POLL.details,
+      closeDate: targetCloseDate,
+      allowMultiple: false,
+      audienceLabel: "Whole society",
+      options: [
+        { id: "opt1", label: DEMO_POLL.options[0] },
+        { id: "opt2", label: DEMO_POLL.options[1] },
+        { id: "opt3", label: DEMO_POLL.options[2] },
+      ],
+    }),
+    [targetCloseDate]
+  );
+
+  const clearStepTimers = useCallback(() => {
+    stepTimersRef.current.forEach((id) => clearTimeout(id));
+    stepTimersRef.current = [];
+    stepIntervalsRef.current.forEach((id) => clearInterval(id));
+    stepIntervalsRef.current = [];
+  }, []);
+
+  // Map continuous scroll progress (0..1) into 5 discrete scroll steps
+  const getStepFromProgress = (p) => {
+    if (p < 0.08) return 0;
+    if (p < 0.28) return 1; // 1st scroll: click New Poll & open form
+    if (p < 0.50) return 2; // 2nd scroll: fill form
+    if (p < 0.70) return 3; // 3rd scroll: submit form & notify mobile
+    if (p < 0.86) return 4; // 4th scroll: click notification & open poll
+    return 5;               // 5th scroll: add vote
+  };
+
+  // Queue step transitions so the next animation only starts after the current one completes
+  const requestStep = useCallback((targetStep) => {
+    const current = currentStepRef.current;
+    if (isAnimatingRef.current) {
+      pendingStepRef.current = targetStep;
+      return;
+    }
+    if (targetStep === current) {
+      pendingStepRef.current = null;
+      return;
+    }
+    const nextStep = current + Math.sign(targetStep - current);
+    pendingStepRef.current = targetStep === nextStep ? null : targetStep;
+    currentStepRef.current = nextStep;
+    setPollStep(nextStep);
+  }, []);
+
+  const finishCurrentStep = useCallback(() => {
+    isAnimatingRef.current = false;
+    const pending = pendingStepRef.current;
+    const current = currentStepRef.current;
+    if (pending !== null && pending !== current) {
+      const nextStep = current + Math.sign(pending - current);
+      pendingStepRef.current = pending === nextStep ? null : pending;
+      currentStepRef.current = nextStep;
+      setPollStep(nextStep);
+    } else {
+      pendingStepRef.current = null;
+    }
+  }, []);
+
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    if (!isPoll) return;
+    const targetStep = getStepFromProgress(Math.max(0, Math.min(1, latest)));
+    requestStep(targetStep);
+  });
+
+  useEffect(() => {
+    if (!isPoll) {
+      clearStepTimers();
+      isAnimatingRef.current = false;
+      pendingStepRef.current = null;
+      return;
+    }
+    const initialStep = getStepFromProgress(Math.max(0, Math.min(1, scrollYProgress.get())));
+    currentStepRef.current = initialStep;
+    pendingStepRef.current = null;
+    isAnimatingRef.current = false;
+    setPollStep(initialStep);
+  }, [isPoll, scrollYProgress, clearStepTimers]);
+
+  useEffect(() => {
+    if (!isPoll) return;
+    clearStepTimers();
+
+    const schedule = (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      stepTimersRef.current.push(id);
+      return id;
+    };
+
+    const typeFast = (text, setter, stepMs, onDone) => {
+      let i = 0;
+      const iv = setInterval(() => {
+        i += 1;
+        setter(text.slice(0, i));
+        if (i >= text.length) {
+          clearInterval(iv);
+          stepIntervalsRef.current = stepIntervalsRef.current.filter((x) => x !== iv);
+          if (onDone) onDone();
+        }
+      }, stepMs);
+      stepIntervalsRef.current.push(iv);
+    };
+
+    const pickedOptId = `opt${DEMO_POLL.pickIndex + 1}`;
+    const fillFullFormInstant = () => {
+      setPollQuestion(DEMO_POLL.question);
+      setPollDetails(DEMO_POLL.details);
+      optionCounter.current = 3;
+      setPollOptions([
+        { id: "opt1", label: DEMO_POLL.options[0] },
+        { id: "opt2", label: DEMO_POLL.options[1] },
+        { id: "opt3", label: DEMO_POLL.options[2] },
+      ]);
+      setCloseDate(targetCloseDate);
+      setAudience("whole");
+    };
+
+    const clearFormInstant = () => {
+      setPollQuestion("");
+      setPollDetails("");
+      optionCounter.current = 2;
+      setPollOptions([
+        { id: "opt1", label: "" },
+        { id: "opt2", label: "" },
+      ]);
+      setCloseDate("");
+      setAudience("whole");
+    };
+
+    if (pollStep === 0) {
+      // Idle
+      isAnimatingRef.current = false;
+      setPollAutoStep("idle");
+      setShowNewPollModal(false);
+      clearFormInstant();
+      setSentPoll(null);
+      setSentPolls([]);
+      setPollVotes({});
+      setStage("idle");
+      finishCurrentStep();
+    } else if (pollStep === 1) {
+      // 1st scroll: click New Poll & open form
+      isAnimatingRef.current = true;
+      clearFormInstant();
+      setSentPoll(null);
+      setSentPolls([]);
+      setPollVotes({});
+      setStage("idle");
+      setPollAutoStep("click-new-poll");
+      schedule(() => {
+        setShowNewPollModal(true);
+        setPollAutoStep("modal-open");
+        if (pollModalRef.current) pollModalRef.current.scrollTop = 0;
+        schedule(() => finishCurrentStep(), 650);
+      }, 700);
+    } else if (pollStep === 2) {
+      // 2nd scroll: fill the entire form & smoothly scroll modal to bottom
+      isAnimatingRef.current = true;
+      setSentPoll(null);
+      setSentPolls([]);
+      setPollVotes({});
+      setStage("idle");
+      setShowNewPollModal(true);
+      clearFormInstant();
+      if (pollModalRef.current) pollModalRef.current.scrollTop = 0;
+
+      setPollAutoStep("typing-question");
+      typeFast(DEMO_POLL.question, setPollQuestion, 34, () => {
+        schedule(() => {
+          setPollAutoStep("typing-details");
+          typeFast(DEMO_POLL.details, setPollDetails, 26, () => {
+            schedule(() => {
+              setPollAutoStep("typing-opt1");
+              typeFast(
+                DEMO_POLL.options[0],
+                (val) =>
+                  setPollOptions((prev) =>
+                    prev.map((o) => (o.id === "opt1" ? { ...o, label: val } : o))
+                  ),
+                46,
+                () => {
+                  schedule(() => {
+                    setPollAutoStep("typing-opt2");
+                    typeFast(
+                      DEMO_POLL.options[1],
+                      (val) =>
+                        setPollOptions((prev) =>
+                          prev.map((o) => (o.id === "opt2" ? { ...o, label: val } : o))
+                        ),
+                      46,
+                      () => {
+                        setPollAutoStep("click-add-opt");
+                        schedule(() => {
+                          optionCounter.current = 3;
+                          setPollOptions((prev) => [...prev, { id: "opt3", label: "" }]);
+                          setPollAutoStep("typing-opt3");
+                          if (pollModalRef.current) {
+                            pollModalRef.current.scrollTo({
+                              top: pollModalRef.current.scrollHeight,
+                              behavior: "smooth",
+                            });
+                          }
+                          typeFast(
+                            DEMO_POLL.options[2],
+                            (val) =>
+                              setPollOptions((prev) =>
+                                prev.map((o) => (o.id === "opt3" ? { ...o, label: val } : o))
+                              ),
+                            46,
+                            () => {
+                              setPollAutoStep("set-date");
+                              setCloseDate(targetCloseDate);
+                              schedule(() => {
+                                setPollAutoStep("set-audience");
+                                setAudience("whole");
+                                if (pollModalRef.current) {
+                                  pollModalRef.current.scrollTo({
+                                    top: pollModalRef.current.scrollHeight,
+                                    behavior: "smooth",
+                                  });
+                                }
+                                schedule(() => finishCurrentStep(), 750);
+                              }, 550);
+                            }
+                          );
+                        }, 650);
+                      }
+                    );
+                  }, 250);
+                }
+              );
+            }, 250);
+          });
+        }, 250);
+      });
+    } else if (pollStep === 3) {
+      // 3rd scroll: submit form & notify on mobile lock screen
+      isAnimatingRef.current = true;
+      fillFullFormInstant();
+      setPollVotes({});
+      setShowNewPollModal(true);
+      setPollAutoStep("click-start");
+      schedule(() => {
+        if (pollModalRef.current) {
+          pollModalRef.current.scrollTop = pollModalRef.current.scrollHeight;
+        }
+      }, 30);
+      schedule(() => {
+        setShowNewPollModal(false);
+        setSentPoll(demoPollObj);
+        setSentPolls([demoPollObj]);
+        setStage("sent");
+        setPollAutoStep("sent");
+        schedule(() => finishCurrentStep(), 900);
+      }, 750);
+    } else if (pollStep === 4) {
+      // 4th scroll: click notification & open poll in app
+      isAnimatingRef.current = true;
+      fillFullFormInstant();
+      setShowNewPollModal(false);
+      setSentPoll(demoPollObj);
+      setSentPolls([demoPollObj]);
+      setPollVotes({});
+      setStage("sent");
+      setPollAutoStep("tap-notif");
+      schedule(() => {
+        setStage("opened");
+        setPollAutoStep("opened");
+        schedule(() => finishCurrentStep(), 750);
+      }, 750);
+    } else if (pollStep === 5) {
+      // 5th scroll: select option & add vote
+      isAnimatingRef.current = true;
+      fillFullFormInstant();
+      setShowNewPollModal(false);
+      setSentPoll(demoPollObj);
+      setSentPolls([demoPollObj]);
+      setStage("opened");
+      setPollAutoStep("tap-option");
+      schedule(() => {
+        setPollVotes({
+          [demoPollObj.id]: {
+            selectedIds: [],
+            draftIds: [pickedOptId],
+            isEditingVote: false,
+          },
+        });
+        setPollAutoStep("tap-vote");
+        schedule(() => {
+          setPollVotes({
+            [demoPollObj.id]: {
+              selectedIds: [pickedOptId],
+              draftIds: [pickedOptId],
+              isEditingVote: false,
+            },
+          });
+          setStage("acted");
+          setPollAutoStep("done");
+          schedule(() => finishCurrentStep(), 950);
+        }, 750);
+      }, 700);
+    }
+
+    return () => {
+      clearStepTimers();
+    };
+  }, [isPoll, pollStep, targetCloseDate, demoPollObj, clearStepTimers, finishCurrentStep]);
 
   const dismissNoticeToast = () => {
     if (noticeToastTimerRef.current) {
@@ -121,12 +487,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
     };
   }, []);
 
-  const audienceLabel =
-    audience === "whole"
-      ? "Whole society"
-      : chosenBuildings.length
-        ? chosenBuildings.join(" & ")
-        : "No buildings chosen";
+  const audienceLabel = "Whole society";
 
   const noticeAudienceLabel =
     noticeAudience === "whole"
@@ -138,90 +499,54 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   /* ---------- Admin handlers ---------- */
   const handleAdminSend = (e) => {
     e.preventDefault();
-    if (isPoll) {
-      if (!pollQuestion.trim()) return;
-      const validOptions = pollOptions
-        .filter((o) => o.label.trim())
-        .map((o) => ({ ...o, label: o.label.trim() }));
-      if (validOptions.length < 2) return;
-      if (audience === "buildings" && chosenBuildings.length === 0) {
-        setAudienceError("Please select at least one building.");
-        return;
-      }
-      setAudienceError("");
-      const newPoll = {
-        id: `poll-${Date.now()}`,
-        question: pollQuestion.trim(),
-        details: pollDetails.trim(),
-        closeDate,
-        allowMultiple,
-        audienceLabel,
-        options: validOptions,
-      };
-      setSentPoll(newPoll);
-      setSentPolls((prev) => [newPoll, ...prev]);
-      // Clear poll form after sending
-      setPollQuestion("");
-      setPollDetails("");
-      setPollOptions([
-        { id: "opt1", label: "" },
-        { id: "opt2", label: "" },
-      ]);
-      optionCounter.current = 2;
-      setAllowMultiple(false);
-      setCloseDate("");
-      setAudience("whole");
-      setChosenBuildings(BUILDINGS);
-      setShowNewPollModal(false);
-    } else {
-      if (!noticeTitle.trim() || !noticeBody.trim()) return;
-      if (noticeAudience === "buildings" && noticeBuildings.length === 0) {
-        setNoticeAudienceError("Please select at least one building.");
-        return;
-      }
-      setNoticeAudienceError("");
-      const untilText = noticeShowUntil
-        ? ` · until ${formatClose(noticeShowUntil).split(",")[0]} ${noticeShowUntil.split("-")[0]}`
-        : "";
-      const sentAtText = formatDateTime(new Date());
-      const newNotice = {
-        id: `n-${Date.now()}`,
-        title: noticeTitle.trim(),
-        meta: `${sentAtText} · ${noticeAudienceLabel}${untilText} · opened by 0/7`,
-        mobileMeta: `${sentAtText} · My Society Management`,
-        body: noticeBody.trim(),
-        pinned: noticePinned,
-        important: noticeImportant,
-        attachment: noticeAttachments[0]?.name || null,
-        attachments: [...noticeAttachments],
-      };
-      const hasOpenNotice =
-        (stage === "opened" || stage === "acted") &&
-        noticeScreen === "detail" &&
-        Boolean(selectedMobileNotice);
-      setSentNotice(newNotice);
-      setNoticePage(1);
-      setNoticesList((prev) =>
-        noticePinned ? [newNotice, ...prev] : [...prev.filter((n) => n.pinned), newNotice, ...prev.filter((n) => !n.pinned)]
-      );
-      if (hasOpenNotice) {
-        showNoticeToast(newNotice);
-      } else {
-        setSelectedMobileNotice(newNotice);
-        setNoticeScreen("detail");
-        dismissNoticeToast();
-      }
-      // Clear notice form after sending
-      setNoticeTitle("");
-      setNoticeBody("");
-      setNoticeAudience("whole");
-      setNoticeBuildings(BUILDINGS);
-      setNoticeImportant(false);
-      setNoticePinned(false);
-      setNoticeShowUntil("");
-      setNoticeAttachments([]);
-      setShowNewNoticeModal(false);
+    if (isPoll) return;
+    if (!noticeTitle.trim() || !noticeBody.trim()) return;
+    if (noticeAudience === "buildings" && noticeBuildings.length === 0) {
+      setNoticeAudienceError("Please select at least one building.");
+      return;
     }
+    setNoticeAudienceError("");
+    const untilText = noticeShowUntil
+      ? ` · until ${formatClose(noticeShowUntil).split(",")[0]} ${noticeShowUntil.split("-")[0]}`
+      : "";
+    const sentAtText = formatDateTime(new Date());
+    const newNotice = {
+      id: `n-${Date.now()}`,
+      title: noticeTitle.trim(),
+      meta: `${sentAtText} · ${noticeAudienceLabel}${untilText} · opened by 0/7`,
+      mobileMeta: `${sentAtText} · My Society Management`,
+      body: noticeBody.trim(),
+      pinned: noticePinned,
+      important: noticeImportant,
+      attachment: noticeAttachments[0]?.name || null,
+      attachments: [...noticeAttachments],
+    };
+    const hasOpenNotice =
+      (stage === "opened" || stage === "acted") &&
+      noticeScreen === "detail" &&
+      Boolean(selectedMobileNotice);
+    setSentNotice(newNotice);
+    setNoticePage(1);
+    setNoticesList((prev) =>
+      noticePinned ? [newNotice, ...prev] : [...prev.filter((n) => n.pinned), newNotice, ...prev.filter((n) => !n.pinned)]
+    );
+    if (hasOpenNotice) {
+      showNoticeToast(newNotice);
+    } else {
+      setSelectedMobileNotice(newNotice);
+      setNoticeScreen("detail");
+      dismissNoticeToast();
+    }
+    // Clear notice form after sending
+    setNoticeTitle("");
+    setNoticeBody("");
+    setNoticeAudience("whole");
+    setNoticeBuildings(BUILDINGS);
+    setNoticeImportant(false);
+    setNoticePinned(false);
+    setNoticeShowUntil("");
+    setNoticeAttachments([]);
+    setShowNewNoticeModal(false);
     setStage((prev) =>
       prev === "opened" || prev === "acted" ? "opened" : "sent"
     );
@@ -272,64 +597,9 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
       return prev.filter((item) => item.id !== id);
     });
 
-  const updateOption = (id, label) =>
-    setPollOptions((opts) => opts.map((o) => (o.id === id ? { ...o, label } : o)));
-
-  const addOption = () => {
-    optionCounter.current += 1;
-    setPollOptions((opts) => [
-      ...opts,
-      { id: `opt${optionCounter.current}`, label: "" },
-    ]);
-  };
-
-  const removeOption = (id) => {
-    setPollOptions((opts) => (opts.length > 2 ? opts.filter((o) => o.id !== id) : opts));
-  };
-
-  const toggleMultiple = () => {
-    setAllowMultiple((v) => !v);
-  };
-
-  const toggleBuilding = (b) => {
-    setAudienceError("");
-    setChosenBuildings((list) => (list.includes(b) ? list.filter((x) => x !== b) : [...list, b]));
-  };
-
   /* ---------- Resident handlers ---------- */
   const handleTapNotification = () => {
     if (stage === "sent") setStage("opened");
-  };
-
-  // Resident selects option(s) before tapping Vote (per poll)
-  const handleSelectOption = (pollId, optId, isMulti) => {
-    setPollVotes((prev) => {
-      const current = prev[pollId] || { selectedIds: [], draftIds: [], isEditingVote: false };
-      const nextDraft = isMulti
-        ? current.draftIds.includes(optId)
-          ? current.draftIds.filter((x) => x !== optId)
-          : [...current.draftIds, optId]
-        : [optId];
-      return {
-        ...prev,
-        [pollId]: { ...current, draftIds: nextDraft },
-      };
-    });
-  };
-
-  // Submit selected option(s) for a specific poll
-  const handleSubmitVote = (pollId) => {
-    const current = pollVotes[pollId];
-    if (!current || current.draftIds.length === 0) return;
-    setPollVotes((prev) => ({
-      ...prev,
-      [pollId]: {
-        selectedIds: [...current.draftIds],
-        draftIds: [...current.draftIds],
-        isEditingVote: false,
-      },
-    }));
-    setStage("acted");
   };
 
   // Flats can change their vote until the poll closes
@@ -371,7 +641,16 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   const noticeRangeEnd = Math.min(noticeStartIdx + NOTICES_PER_PAGE, noticesList.length);
 
   return (
-    <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+    <div
+      ref={isPoll ? scrollTrackRef : undefined}
+      className={isPoll ? "relative min-h-[260vh]" : ""}
+    >
+      <div
+        className={
+          isPoll ? "sticky top-0 flex min-h-screen items-center py-12" : ""
+        }
+      >
+        <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
       {/* LEFT SECTION: Admin Panel */}
       <div className="lg:col-span-7">
         {isPoll ? (
@@ -399,11 +678,16 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setShowNewPollModal(true)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0b6e63] px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-xs transition hover:bg-[#095c53]"
+                        onClick={isPoll ? undefined : () => setShowNewPollModal(true)}
+                        className={`relative inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0b6e63] px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-xs transition ${
+                          pollAutoStep === "click-new-poll"
+                            ? "scale-[0.95] ring-2 ring-[#3de0c6] ring-offset-1"
+                            : "hover:bg-[#095c53]"
+                        }`}
                       >
                         <Plus className="h-3 w-3" />
                         New Poll
+                        <TapPulse active={pollAutoStep === "click-new-poll"} />
                       </button>
                     </div>
 
@@ -469,30 +753,31 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
-                          className="absolute -inset-[10px] z-20 flex items-center justify-center bg-slate-900/45 p-2.5 backdrop-blur-[1px]"
+                          className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-slate-900/45 p-2 backdrop-blur-[1px]"
                         >
                           <motion.div
+                            ref={pollModalRef}
                             initial={{ opacity: 0, scale: 0.96, y: 8 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.96, y: 8 }}
-                            className="max-h-full w-full max-w-[325px] overflow-y-auto rounded-2xl bg-white p-3.5 shadow-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                            className="max-h-full w-full max-w-[325px] overflow-y-auto rounded-2xl bg-white p-3 shadow-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                           >
                             <div className="flex items-start justify-between">
                               <div>
-                                <h4 className="text-[13px] font-bold text-slate-900">New poll</h4>
-                                <p className="text-[9.5px] text-slate-500">One vote per flat.</p>
+                                <h4 className="text-[12.5px] font-bold text-slate-900">New poll</h4>
+                                <p className="text-[9px] text-slate-500">One vote per flat.</p>
                               </div>
                               <button
                                 type="button"
-                                onClick={() => setShowNewPollModal(false)}
+                                tabIndex={-1}
                                 aria-label="Close modal"
-                                className="rounded-md p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                                className="pointer-events-none rounded-md p-0.5 text-slate-400"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
                             </div>
 
-                            <form onSubmit={handleAdminSend} className="mt-2.5 space-y-2">
+                            <form onSubmit={(e) => e.preventDefault()} className="mt-2 space-y-1.5">
                               {/* Question */}
                               <div>
                                 <label className="mb-1 block text-[10px] font-semibold text-slate-800">
@@ -501,9 +786,13 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                 <input
                                   type="text"
                                   value={pollQuestion}
-                                  onChange={(e) => setPollQuestion(e.target.value)}
-                                  required
-                                  className="w-full rounded-lg border-2 border-[#0d7a6f] bg-slate-50 px-2.5 py-1.5 text-[10.5px] text-slate-900 focus:outline-none"
+                                  readOnly
+                                  placeholder="Type poll question..."
+                                  className={`w-full rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10.5px] text-slate-900 placeholder-slate-400 transition focus:outline-none ${
+                                    pollAutoStep === "typing-question"
+                                      ? "border-2 border-[#0d7a6f] bg-white shadow-[0_0_0_2px_rgba(13,122,111,0.12)]"
+                                      : "border border-slate-300"
+                                  }`}
                                 />
                               </div>
 
@@ -515,9 +804,13 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                 <textarea
                                   rows={2}
                                   value={pollDetails}
-                                  onChange={(e) => setPollDetails(e.target.value)}
+                                  readOnly
                                   placeholder="Add context for residents…"
-                                  className="w-full resize-none rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[10px] text-slate-900 placeholder-slate-400 focus:border-[#0d7a6f] focus:outline-none"
+                                  className={`w-full resize-none rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] text-slate-900 placeholder-slate-400 transition focus:outline-none ${
+                                    pollAutoStep === "typing-details"
+                                      ? "border-2 border-[#0d7a6f] bg-white shadow-[0_0_0_2px_rgba(13,122,111,0.12)]"
+                                      : "border border-slate-300"
+                                  }`}
                                 />
                               </div>
 
@@ -527,46 +820,58 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                   Options
                                 </label>
                                 <div className="space-y-1.5">
-                                  {pollOptions.map((opt, idx) => (
-                                    <div key={opt.id} className="flex items-center gap-1.5">
-                                      <input
-                                        type="text"
-                                        value={opt.label}
-                                        onChange={(e) => updateOption(opt.id, e.target.value)}
-                                        placeholder={`Option ${idx + 1}`}
-                                        required
-                                        className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[10px] text-slate-900 placeholder-slate-400 focus:border-[#0d7a6f] focus:outline-none"
-                                      />
-                                      {pollOptions.length > 2 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => removeOption(opt.id)}
-                                          aria-label={`Remove option ${idx + 1}`}
-                                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-                                        >
-                                          <X className="h-3 w-3" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  ))}
+                                  {pollOptions.map((opt, idx) => {
+                                    const isTypingThisOpt =
+                                      (idx === 0 && pollAutoStep === "typing-opt1") ||
+                                      (idx === 1 && pollAutoStep === "typing-opt2") ||
+                                      (idx === 2 && pollAutoStep === "typing-opt3");
+                                    return (
+                                      <div key={opt.id} className="flex items-center gap-1.5">
+                                        <input
+                                          type="text"
+                                          value={opt.label}
+                                          readOnly
+                                          placeholder={`Option ${idx + 1}`}
+                                          className={`w-full rounded-lg bg-slate-50 px-2.5 py-1 text-[10px] text-slate-900 placeholder-slate-400 transition focus:outline-none ${
+                                            isTypingThisOpt
+                                              ? "border-2 border-[#0d7a6f] bg-white shadow-[0_0_0_2px_rgba(13,122,111,0.12)]"
+                                              : "border border-slate-300"
+                                          }`}
+                                        />
+                                        {pollOptions.length > 2 && (
+                                          <span
+                                            aria-hidden="true"
+                                            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-300"
+                                          >
+                                            <X className="h-3 w-3" />
+                                          </span>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={addOption}
-                                  className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-800 transition hover:bg-slate-50"
+                                  tabIndex={-1}
+                                  className={`pointer-events-none relative mt-1.5 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition ${
+                                    pollAutoStep === "click-add-opt"
+                                      ? "scale-[0.95] border-[#0d7a6f] bg-[#e6f7f5] text-[#0b6e63] ring-2 ring-[#3de0c6]/60"
+                                      : "border-slate-300 bg-white text-slate-800"
+                                  }`}
                                 >
                                   <Plus className="h-3 w-3" />
                                   Option
+                                  <TapPulse active={pollAutoStep === "click-add-opt"} />
                                 </button>
                               </div>
 
                               {/* Multi-select toggle */}
-                              <div className="flex items-center gap-2 pt-0.5">
+                              <div className="pointer-events-none flex items-center gap-2 pt-0.5">
                                 <button
                                   type="button"
+                                  tabIndex={-1}
                                   role="switch"
                                   aria-checked={allowMultiple}
-                                  onClick={toggleMultiple}
                                   className={`relative h-4 w-7 shrink-0 rounded-full transition ${allowMultiple ? "bg-[#0b6e63]" : "bg-slate-300"
                                     }`}
                                 >
@@ -588,9 +893,12 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                 <input
                                   type="date"
                                   value={closeDate}
-                                  onChange={(e) => setCloseDate(e.target.value)}
-                                  required
-                                  className="w-36 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[10px] text-slate-800 focus:border-[#0d7a6f] focus:outline-none"
+                                  readOnly
+                                  className={`w-36 rounded-lg bg-slate-50 px-2.5 py-1 text-[10px] text-slate-800 transition focus:outline-none ${
+                                    pollAutoStep === "set-date"
+                                      ? "border-2 border-[#0d7a6f] bg-white shadow-[0_0_0_2px_rgba(13,122,111,0.12)]"
+                                      : "border border-slate-300"
+                                  }`}
                                 />
                               </div>
 
@@ -599,7 +907,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                 <label className="mb-1 block text-[10px] font-semibold text-slate-800">
                                   Who votes
                                 </label>
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="pointer-events-none flex flex-wrap items-center gap-1.5">
                                   {[
                                     { key: "whole", label: "Whole Society" },
                                     { key: "buildings", label: "Chosen Buildings" },
@@ -607,48 +915,34 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                     <button
                                       key={a.key}
                                       type="button"
-                                      onClick={() => setAudience(a.key)}
-                                      className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold transition ${audience === a.key
-                                        ? "bg-[#0b6e63] text-white"
-                                        : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                                        }`}
+                                      tabIndex={-1}
+                                      className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold transition ${
+                                        audience === a.key
+                                          ? `bg-[#0b6e63] text-white ${
+                                              pollAutoStep === "set-audience"
+                                                ? "ring-2 ring-[#3de0c6] ring-offset-1"
+                                                : ""
+                                            }`
+                                          : "border border-slate-300 bg-white text-slate-700"
+                                      }`}
                                     >
                                       {a.label}
                                     </button>
                                   ))}
                                 </div>
-                                {audience === "buildings" && (
-                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                    {BUILDINGS.map((b) => {
-                                      const on = chosenBuildings.includes(b);
-                                      return (
-                                        <button
-                                          key={b}
-                                          type="button"
-                                          onClick={() => toggleBuilding(b)}
-                                          className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold transition ${on
-                                            ? "bg-[#0b6e63]/15 text-[#0b6e63] ring-1 ring-[#0b6e63]/40"
-                                            : "bg-slate-100 text-slate-500 ring-1 ring-slate-200"
-                                            }`}
-                                        >
-                                          {b}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                                {audience === "buildings" && audienceError && (
-                                  <p className="mt-1 text-[9px] font-medium text-red-600">
-                                    {audienceError}
-                                  </p>
-                                )}
                               </div>
 
                               <button
-                                type="submit"
-                                className="mt-1 w-full rounded-lg bg-[#0b6e63] py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#095c53] active:scale-[0.99]"
+                                type="button"
+                                tabIndex={-1}
+                                className={`pointer-events-none relative mt-1 w-full rounded-lg bg-[#0b6e63] py-2 text-[11px] font-bold text-white shadow-sm transition ${
+                                  pollAutoStep === "click-start"
+                                    ? "scale-[0.97] bg-[#095c53] ring-2 ring-[#3de0c6] ring-offset-1"
+                                    : ""
+                                }`}
                               >
                                 Start Poll
+                                <TapPulse active={pollAutoStep === "click-start"} />
                               </button>
                             </form>
                           </motion.div>
@@ -689,6 +983,21 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                 >
                   3. Vote in App
                 </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10.5px] font-medium text-[#8ff3e4]/85 tabular-nums">
+                  {pollStep === 0
+                    ? "Scroll ↓"
+                    : pollStep === 5
+                      ? "5 / 5 · Done"
+                      : `Step ${pollStep} / 5`}
+                </span>
+                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-[#3de0c6] transition-all duration-300"
+                    style={{ width: `${(pollStep / 5) * 100}%` }}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -1130,13 +1439,24 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                 <div className="relative z-10 mx-3 mt-7">
                   <motion.button
                     type="button"
-                    onClick={handleTapNotification}
+                    onClick={isPoll ? undefined : handleTapNotification}
                     initial={{ opacity: 0, y: -18, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      scale: isPoll && pollAutoStep === "tap-notif" ? 0.96 : 1,
+                    }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ type: "spring", stiffness: 320, damping: 24 }}
-                    className="group w-full cursor-pointer rounded-[26px] bg-[#1e1c1a]/95 px-3.5 py-3.5 text-left shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-xl transition hover:bg-[#25221f]/95"
+                    className={`group relative w-full rounded-[26px] bg-[#1e1c1a]/95 px-3.5 py-3.5 text-left shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-xl transition ${
+                      isPoll
+                        ? pollAutoStep === "tap-notif"
+                          ? "ring-2 ring-[#3de0c6]"
+                          : ""
+                        : "cursor-pointer hover:bg-[#25221f]/95"
+                    }`}
                   >
+                    <TapPulse active={isPoll && pollAutoStep === "tap-notif"} />
                     <div className="flex items-center gap-3">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#19b5a3]">
                         <SocietyBadgeIcon className="h-4 w-4" />
@@ -1251,18 +1571,25 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                             </p>
 
                             <div className="mt-2.5 space-y-1.5">
-                              {poll.options.map((opt) => {
+                              {poll.options.map((opt, optIdx) => {
                                 const isPicked = pv.draftIds.includes(opt.id);
+                                const isAutoTappingOpt =
+                                  pollAutoStep === "tap-option" &&
+                                  optIdx === DEMO_POLL.pickIndex;
                                 return (
                                   <button
                                     key={opt.id}
                                     type="button"
-                                    onClick={() => handleSelectOption(poll.id, opt.id, poll.allowMultiple)}
-                                    className={`flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${isPicked
-                                      ? "border-[#3de0c6]/70 bg-[#0c2d29]"
-                                      : "border-white/10 bg-[#041513]/80 hover:border-white/25"
-                                      }`}
+                                    tabIndex={-1}
+                                    className={`pointer-events-none relative flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                                      isAutoTappingOpt
+                                        ? "scale-[0.98] border-[#3de0c6] bg-[#0c2d29] ring-1 ring-[#3de0c6]/60"
+                                        : isPicked
+                                          ? "border-[#3de0c6]/70 bg-[#0c2d29]"
+                                          : "border-white/10 bg-[#041513]/80"
+                                    }`}
                                   >
+                                    <TapPulse active={isAutoTappingOpt} />
                                     <span
                                       className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center border transition ${poll.allowMultiple ? "rounded" : "rounded-full"
                                         } ${isPicked
@@ -1287,14 +1614,17 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
 
                             <button
                               type="button"
-                              onClick={() => handleSubmitVote(poll.id)}
-                              disabled={pv.draftIds.length === 0}
-                              className={`mt-2.5 w-full rounded-xl py-2 text-[11px] font-bold transition ${pv.draftIds.length > 0
-                                ? "bg-[#3de0c6] text-[#03221f] shadow-[0_4px_14px_rgba(61,224,198,0.3)] hover:brightness-105 active:scale-[0.98]"
-                                : "cursor-not-allowed bg-[#1f5c54]/70 text-[#05201c]"
-                                }`}
+                              tabIndex={-1}
+                              className={`pointer-events-none relative mt-2.5 w-full rounded-xl py-2 text-[11px] font-bold transition ${
+                                pollAutoStep === "tap-vote"
+                                  ? "scale-[0.97] bg-[#3de0c6] text-[#03221f] shadow-[0_4px_14px_rgba(61,224,198,0.45)] ring-2 ring-white/70"
+                                  : pv.draftIds.length > 0
+                                    ? "bg-[#3de0c6] text-[#03221f] shadow-[0_4px_14px_rgba(61,224,198,0.3)]"
+                                    : "bg-[#1f5c54]/70 text-[#05201c]"
+                              }`}
                             >
                               Vote
+                              <TapPulse active={pollAutoStep === "tap-vote"} />
                             </button>
                           </>
                         ) : (
@@ -1327,7 +1657,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                       <motion.div
                                         initial={{ width: 0 }}
                                         animate={{ width: `${pct}%` }}
-                                        transition={{ duration: 0.5, ease: "easeOut" }}
+                                        transition={{ duration: 0.9, ease: "easeOut" }}
                                         className="h-full rounded-full bg-[#3de0c6]"
                                       />
                                     </div>
@@ -1656,6 +1986,8 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
             )}
           </AnimatePresence>
         </MobilePhoneFrame>
+      </div>
+        </div>
       </div>
     </div>
   );

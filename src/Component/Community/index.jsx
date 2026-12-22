@@ -39,7 +39,7 @@ export default function Community() {
   return (
     <section
       id="community"
-      className="relative scroll-mt-0 overflow-hidden bg-[#021516] px-4 pt-24 pb-24 text-white sm:px-8 sm:pt-28 sm:pb-28 lg:px-14"
+      className="relative scroll-mt-0 overflow-x-clip bg-[#021516] px-4 pt-24 pb-24 text-white sm:px-8 sm:pt-28 sm:pb-28 lg:px-14"
     >
       {/* Subtle Ambient Teal Glow */}
       <div
