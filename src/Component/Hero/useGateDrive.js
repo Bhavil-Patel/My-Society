@@ -30,6 +30,7 @@ export function useGateDrive({
     selectedRole = "resident",
     introDone = true,
     navUnlockTrigger = 0,
+    restartTrigger = 0,
 }) {
     const onChangeRef = useRef(onScrollStateChange);
     onChangeRef.current = onScrollStateChange;
@@ -87,6 +88,13 @@ export function useGateDrive({
             setScrolledPastHero(true);
         }
     }, [navUnlockTrigger]);
+
+    // Restart Hero animation from the beginning when clicking the logo or "Smart Gate"
+    useEffect(() => {
+        if (restartTrigger > 0) {
+            restartRef.current?.();
+        }
+    }, [restartTrigger]);
 
     useEffect(() => {
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

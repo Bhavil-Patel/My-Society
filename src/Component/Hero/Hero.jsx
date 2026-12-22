@@ -30,7 +30,12 @@ const Grad = ({ id, stops, to = [0, 1], radial, c }) => {
   );
 };
 
-export default function Hero({ onScrollStateChange, introDone = true, navUnlockTrigger = 0 }) {
+export default function Hero({
+  onScrollStateChange,
+  introDone = true,
+  navUnlockTrigger = 0,
+  restartTrigger = 0,
+}) {
   const rootRef = useRef(null);
   const sceneRef = useRef(null);
   const copyRef = useRef(null);
@@ -74,6 +79,7 @@ export default function Hero({ onScrollStateChange, introDone = true, navUnlockT
     selectedRole,
     introDone,
     navUnlockTrigger,
+    restartTrigger,
   });
 
   const handleRoleChange = (roleId) => {

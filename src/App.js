@@ -11,6 +11,7 @@ function App() {
   const [heroScrolled, setHeroScrolled] = useState(false);
   const [introDone, setIntroDone] = useState(false);
   const [navUnlockTrigger, setNavUnlockTrigger] = useState(0);
+  const [restartTrigger, setRestartTrigger] = useState(0);
 
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
@@ -31,7 +32,8 @@ function App() {
       return;
     }
     if (id === 'top' || id === 'smart-gate') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      setRestartTrigger((n) => n + 1);
       return;
     }
     document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -45,6 +47,7 @@ function App() {
           onScrollStateChange={setHeroScrolled}
           introDone={introDone}
           navUnlockTrigger={navUnlockTrigger}
+          restartTrigger={restartTrigger}
         />
         <Community />
       </main>
