@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { ComputerMonitorFrame, MobilePhoneFrame, SocietyBadgeIcon } from "./DeviceFrames";
+import { useStepScrollLock } from "./useStepScrollLock";
 import { formatClock, formatDateTime, formatShortDayDate, useCurrentTime } from "../Utils";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -96,8 +97,10 @@ export function NoticeSection({ onSelectCommunity }) {
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
   const isAnimatingRef = useRef(false);
+  const lockedScrollYRef = useRef(null);
   const currentStepRef = useRef(0);
   const pendingStepRef = useRef(null);
+  useStepScrollLock(isAnimatingRef, lockedScrollYRef);
   const { scrollYProgress } = useScroll({
     target: scrollTrackRef,
     offset: ["start start", "end end"],
@@ -139,32 +142,22 @@ export function NoticeSection({ onSelectCommunity }) {
 
   const requestStep = useCallback((targetStep) => {
     const current = currentStepRef.current;
-    if (isAnimatingRef.current) {
-      pendingStepRef.current = targetStep;
-      return;
-    }
-    if (targetStep === current) {
-      pendingStepRef.current = null;
-      return;
-    }
+    if (isAnimatingRef.current) return;
+    if (targetStep === current) return;
     const nextStep = current + Math.sign(targetStep - current);
-    pendingStepRef.current = targetStep === nextStep ? null : targetStep;
+    pendingStepRef.current = null;
     currentStepRef.current = nextStep;
+    if (nextStep !== 0) {
+      lockedScrollYRef.current = window.scrollY;
+      isAnimatingRef.current = true;
+    }
     setNoticeStep(nextStep);
   }, []);
 
   const finishCurrentStep = useCallback(() => {
+    pendingStepRef.current = null;
+    lockedScrollYRef.current = null;
     isAnimatingRef.current = false;
-    const pending = pendingStepRef.current;
-    const current = currentStepRef.current;
-    if (pending !== null && pending !== current) {
-      const nextStep = current + Math.sign(pending - current);
-      pendingStepRef.current = pending === nextStep ? null : pending;
-      currentStepRef.current = nextStep;
-      setNoticeStep(nextStep);
-    } else {
-      pendingStepRef.current = null;
-    }
   }, []);
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
@@ -368,8 +361,8 @@ export function NoticeSection({ onSelectCommunity }) {
 
   return (
     <div ref={scrollTrackRef} className="relative min-h-[260vh]">
-      <div className="sticky top-0 flex min-h-screen items-center py-12">
-        <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
+      <div className="sticky top-[78px] flex min-h-[calc(100dvh-124px)] items-center py-2 sm:py-4 lg:top-0 lg:min-h-screen lg:py-12">
+        <div className="grid w-full grid-cols-1 items-center gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-10">
           {/* LEFT SECTION: Admin Panel (Notices) */}
           <div className="lg:col-span-7">
             <div className="space-y-3">
@@ -685,8 +678,8 @@ export function NoticeSection({ onSelectCommunity }) {
               </ComputerMonitorFrame>
 
               {/* Flow Status Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-white/70">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2 px-1 text-[10.5px] text-white/70 sm:justify-between sm:text-[11px]">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start sm:gap-2">
                   <span
                     className={`rounded-full px-2.5 py-0.5 font-semibold ${
                       stage === "idle"

@@ -40,7 +40,7 @@ export default function Community() {
   return (
     <section
       id="community"
-      className="relative scroll-mt-0 overflow-x-clip bg-[#021516] px-4 pt-24 pb-24 text-white sm:px-8 sm:pt-28 sm:pb-28 lg:px-14"
+      className="relative scroll-mt-0 overflow-x-clip bg-[#021516] px-3 pt-20 pb-16 text-white sm:px-6 sm:pt-24 sm:pb-24 lg:px-10 lg:pt-28 lg:pb-28 xl:px-14"
     >
       {/* Subtle Ambient Teal Glow */}
       <div
@@ -70,7 +70,7 @@ export default function Community() {
           </p>
 
           {/* 4 Radio Buttons */}
-          <fieldset className="mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <fieldset className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:mt-7 sm:gap-3">
             <legend className="sr-only">Select Community Feature</legend>
             {COMMUNITY_OPTIONS.map((option) => {
               const Icon = option.icon;
@@ -78,7 +78,7 @@ export default function Community() {
               return (
                 <label
                   key={option.id}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold transition-all sm:px-5 sm:py-2.5 sm:text-sm ${checked
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-all sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm ${checked
                     ? "border-[#8ff3e4] bg-[#0fa3a8] text-white shadow-[0_10px_28px_rgba(15,163,168,0.38)]"
                     : "border-white/15 bg-[#052326]/80 text-[#8ff3e4]/85 hover:border-[#8ff3e4]/45 hover:bg-[#073135]"
                     }`}
@@ -100,7 +100,7 @@ export default function Community() {
         </div>
 
         {/* Dynamic Result Based on Selected Radio Button */}
-        <div className="mt-12">
+        <div className="mt-8 sm:mt-12">
           <AnimatePresence mode="wait">
             <motion.div
               key={selectedCommunity}
