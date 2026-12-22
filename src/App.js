@@ -9,6 +9,7 @@ import Community from './Component/Community';
 
 function App() {
   const [heroScrolled, setHeroScrolled] = useState(false);
+  const [sectionsLoaded, setSectionsLoaded] = useState(false);
   const [introDone, setIntroDone] = useState(false);
   const [navUnlockTrigger, setNavUnlockTrigger] = useState(0);
   const [restartTrigger, setRestartTrigger] = useState(0);
@@ -18,6 +19,52 @@ function App() {
       window.history.scrollRestoration = 'manual';
     }
     window.scrollTo(0, 0);
+  }, []);
+
+  // Wait for window load, fonts, and all section images before revealing the hero
+  useEffect(() => {
+    let cancelled = false;
+
+    const waitForWindowLoad = () =>
+      new Promise((resolve) => {
+        if (document.readyState === 'complete') {
+          resolve();
+          return;
+        }
+        window.addEventListener('load', resolve, { once: true });
+      });
+
+    const waitForImages = () => {
+      const images = Array.from(document.querySelectorAll('img'));
+      return Promise.all(
+        images.map((img) => {
+          if (img.complete) return Promise.resolve();
+          return new Promise((resolve) => {
+            img.addEventListener('load', resolve, { once: true });
+            img.addEventListener('error', resolve, { once: true });
+          });
+        })
+      );
+    };
+
+    const waitForFonts = () =>
+      document.fonts?.ready ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+
+    const waitForPaint = () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      });
+
+    Promise.all([waitForWindowLoad(), waitForFonts()])
+      .then(() => waitForImages())
+      .then(() => waitForPaint())
+      .then(() => {
+        if (!cancelled) setSectionsLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleNavigate = (id, href) => {
@@ -53,7 +100,12 @@ function App() {
       </main>
       <WhatsAppFloat />
       <Strip />
-      <LandingPage wipeOffsetY={12} wipeAt={2500} onComplete={() => setIntroDone(true)} />
+      <LandingPage
+        wipeOffsetY={12}
+        wipeAt={2500}
+        ready={sectionsLoaded}
+        onComplete={() => setIntroDone(true)}
+      />
     </div>
   );
 }

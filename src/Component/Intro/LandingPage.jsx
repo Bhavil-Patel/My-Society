@@ -7,6 +7,7 @@ export default function LandingPage({
   tagline = "Your community, in one app",
   wipeAt = 4800,
   wipeOffsetY = 12,
+  ready = true,
   onComplete,
 }) {
   const canvasRef = useRef(null);
@@ -14,25 +15,39 @@ export default function LandingPage({
   const doneRef = useRef(onComplete);
   const [phase, setPhase] = useState("intro");
   const [origin, setOrigin] = useState(null);
+  const [minTimeElapsed, setMinTimeElapsed] = useState(false);
 
   // keep the latest onComplete without restarting the timers
   useEffect(() => { doneRef.current = onComplete; }, [onComplete]);
 
+  // Wait for the minimum intro duration so the animation isn't cut short
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const delay = reduce ? 0 : wipeAt;
-    const a = setTimeout(() => {
-      // measure the intro logo so the circle collapses exactly onto it
-      const r = iconRef.current && iconRef.current.getBoundingClientRect();
-      if (r) setOrigin({ x: r.left + r.width / 2, y: r.top + r.height / 2 + wipeOffsetY });
-      setPhase("wipe");
-    }, delay);
-    const b = setTimeout(() => {
+    const timer = setTimeout(() => setMinTimeElapsed(true), delay);
+    return () => clearTimeout(timer);
+  }, [wipeAt]);
+
+  // Start the circular wipe only once all sections have loaded and the intro has played
+  useEffect(() => {
+    if (phase !== "intro" || !ready || !minTimeElapsed) return;
+    // measure the intro logo so the circle collapses exactly onto it
+    const r = iconRef.current && iconRef.current.getBoundingClientRect();
+    if (r) setOrigin({ x: r.left + r.width / 2, y: r.top + r.height / 2 + wipeOffsetY });
+    setPhase("wipe");
+  }, [phase, ready, minTimeElapsed, wipeOffsetY]);
+
+  // Finish the intro and reveal the hero section after the wipe animation completes
+  useEffect(() => {
+    if (phase !== "wipe") return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const doneDelay = reduce ? 0 : 1400;
+    const timer = setTimeout(() => {
       setPhase("done");
       doneRef.current && doneRef.current();
-    }, delay + 1400);
-    return () => { clearTimeout(a); clearTimeout(b); };
-  }, [wipeAt, wipeOffsetY]);
+    }, doneDelay);
+    return () => clearTimeout(timer);
+  }, [phase]);
 
   // Prevent scrolling (and Hero scroll-observer triggers) until the intro finishes
   const isLocked = phase !== "done";
@@ -127,7 +142,7 @@ export default function LandingPage({
       <div
         aria-label={`${name} intro`}
         style={origin ? { "--ox": `${origin.x}px`, "--oy": `${origin.y}px` } : undefined}
-        className={`ia-root pointer-events-none fixed inset-0 z-50 grid place-items-center bg-[radial-gradient(60%_55%_at_50%_48%,#0b4a4d_0%,#052a2c_55%,#021516_100%)] font-['Bricolage_Grotesque',system-ui,sans-serif] text-white ${phase === "wipe" ? "is-wipe" : ""}`}
+        className={`ia-root pointer-events-none fixed inset-0 z-[100] grid place-items-center bg-[radial-gradient(60%_55%_at_50%_48%,#0b4a4d_0%,#052a2c_55%,#021516_100%)] font-['Bricolage_Grotesque',system-ui,sans-serif] text-white ${phase === "wipe" ? "is-wipe" : ""}`}
       >
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
