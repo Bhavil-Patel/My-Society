@@ -738,7 +738,7 @@ export function HelpDeskSection({ onSelectCommunity }) {
                         {photoPreview ? (
                           <img
                             src={photoPreview}
-                            alt="Selected complaint photo"
+                            alt="Selected complaint"
                             className="h-full w-full object-cover"
                           />
                         ) : (

@@ -48,14 +48,6 @@ function hull(points) {
   return [...half(p), ...half([...p].reverse())];
 }
 
-function fillPoly(ctx, pts, fill) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  pts.forEach((p, i) => (i ? ctx.lineTo(p.sx, p.sy) : ctx.moveTo(p.sx, p.sy)));
-  ctx.closePath();
-  ctx.fill();
-}
-
 function loft(ctx, P, rings, [light, base, shadow]) {
   const loops = rings.map(([x, y, z, a, b]) =>
     Array.from({ length: 18 }, (_, i) => {
