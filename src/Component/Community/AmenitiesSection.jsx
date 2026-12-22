@@ -51,7 +51,6 @@ const BOTTOM_NAV_ITEMS = [
 const MOBILE_STATUS_BADGE = {
   Confirmed: "bg-[#14433a] text-[#6ee2c5]",
   Pending: "bg-amber-500/20 text-amber-300",
-  Refunded: "bg-[#1c3f52] text-[#7dd3fc]",
   Cancelled: "bg-white/10 text-white/65",
 };
 
@@ -112,8 +111,7 @@ function getSlotBookedCount(bookingsList, amenityId, dateIso, slotRange) {
       b.amenityId === amenityId &&
       b.dateIso === dateIso &&
       b.slot === slotRange &&
-      b.status !== "Cancelled" &&
-      b.paymentStatus !== "refunded"
+      b.status !== "Cancelled"
     ) {
       return sum + (Number(b.people) || 1);
     }
@@ -467,7 +465,6 @@ export function AmenitiesSection({ onSelectCommunity }) {
       slot: slot24,
       note: bookingNote.trim(),
       amount: total,
-      paymentStatus: "paid",
       status: target.needsApproval ? "Pending" : "Confirmed",
     };
 
@@ -592,12 +589,6 @@ export function AmenitiesSection({ onSelectCommunity }) {
 
   const handleBookingStatusChange = (id, status) => {
     setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)));
-  };
-
-  const handleMarkPaid = (id) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, paymentStatus: "paid" } : b))
-    );
   };
 
   const handleClearFilters = () => {
@@ -832,19 +823,9 @@ export function AmenitiesSection({ onSelectCommunity }) {
                                     </span>
                                   </td>
                                   <td className="py-2 px-2 whitespace-nowrap text-[10px] font-medium">
-                                    {b.paymentStatus === "refunded" ? (
-                                      <span className="text-[#c27803]">
-                                        Refunded ₹{b.amount}
-                                      </span>
-                                    ) : b.paymentStatus === "due" ? (
-                                      <span className="text-[#c27803]">
-                                        ₹{b.amount} due
-                                      </span>
-                                    ) : (
-                                      <span className="text-[#0f766e]">
-                                        ₹{b.amount} paid
-                                      </span>
-                                    )}
+                                    <span className="text-[#0f766e]">
+                                      ₹{b.amount} paid
+                                    </span>
                                   </td>
                                   <td className="py-2 pl-2 text-right whitespace-nowrap">
                                     {b.status === "Pending" && (
@@ -854,15 +835,6 @@ export function AmenitiesSection({ onSelectCommunity }) {
                                         className="mr-1.5 rounded-md bg-[#0d736a] px-2 py-1 text-[9.5px] font-semibold text-white hover:bg-[#0b5e57]"
                                       >
                                         Approve
-                                      </button>
-                                    )}
-                                    {b.status === "Confirmed" && b.paymentStatus === "due" && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleMarkPaid(b.id)}
-                                        className="mr-2 rounded-md border border-slate-300/90 bg-white/80 px-2.5 py-1 text-[9.5px] font-semibold text-slate-800 shadow-sm hover:bg-white"
-                                      >
-                                        Mark Paid
                                       </button>
                                     )}
                                     {b.status !== "Cancelled" && (
@@ -1495,16 +1467,10 @@ export function AmenitiesSection({ onSelectCommunity }) {
                                 </span>
                                 <span
                                   className={`shrink-0 rounded-full px-2 py-0.5 text-[8.5px] font-semibold ${
-                                    MOBILE_STATUS_BADGE[
-                                      b.paymentStatus === "refunded"
-                                        ? "Refunded"
-                                        : b.status
-                                    ] || MOBILE_STATUS_BADGE.Confirmed
+                                    MOBILE_STATUS_BADGE[b.status] || MOBILE_STATUS_BADGE.Confirmed
                                   }`}
                                 >
-                                  {b.paymentStatus === "refunded"
-                                    ? "Refunded"
-                                    : b.status}
+                                  {b.status}
                                 </span>
                               </div>
                               <div className="mt-1 text-[9px] text-white/65">
@@ -1512,14 +1478,7 @@ export function AmenitiesSection({ onSelectCommunity }) {
                                 {b.people > 1 ? ` · ${b.people} people` : ""}
                               </div>
                               <div className="mt-1 text-[9.5px] font-medium">
-                                {b.paymentStatus === "due" ||
-                                b.paymentStatus === "refunded" ? (
-                                  <span className="text-[#f59e0b]">
-                                    ₹{b.amount} due · pay to confirm your slot
-                                  </span>
-                                ) : (
-                                  <span className="text-[#34d399]">Paid</span>
-                                )}
+                                <span className="text-[#34d399]">Paid</span>
                               </div>
                             </div>
                           ))}

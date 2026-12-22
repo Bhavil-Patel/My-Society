@@ -44,8 +44,8 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollDetails, setPollDetails] = useState("");
   const [pollOptions, setPollOptions] = useState([
-    { id: "opt1", label: "", baseVotes: 0 },
-    { id: "opt2", label: "", baseVotes: 0 },
+    { id: "opt1", label: "" },
+    { id: "opt2", label: "" },
   ]);
   const [allowMultiple, setAllowMultiple] = useState(false);
   const [closeDate, setCloseDate] = useState("");
@@ -164,8 +164,8 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
       setPollQuestion("");
       setPollDetails("");
       setPollOptions([
-        { id: "opt1", label: "", baseVotes: 0 },
-        { id: "opt2", label: "", baseVotes: 0 },
+        { id: "opt1", label: "" },
+        { id: "opt2", label: "" },
       ]);
       optionCounter.current = 2;
       setAllowMultiple(false);
@@ -279,7 +279,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
     optionCounter.current += 1;
     setPollOptions((opts) => [
       ...opts,
-      { id: `opt${optionCounter.current}`, label: "", baseVotes: 0 },
+      { id: `opt${optionCounter.current}`, label: "" },
     ]);
   };
 
@@ -421,8 +421,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                       pollsToDisplay.map((poll) => {
                         const pv = pollVotes[poll.id] || { selectedIds: [], draftIds: [], isEditingVote: false };
                         const pollHasVoted = pv.selectedIds.length > 0;
-                        const pollBaseFlats = poll.options.reduce((sum, o) => sum + o.baseVotes, 0);
-                        const pollFlatsVoted = pollBaseFlats + (pollHasVoted ? 1 : 0);
+                        const pollFlatsVoted = pollHasVoted ? 1 : 0;
                         return (
                           <div key={poll.id} className="rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs">
                             <div className="flex items-center gap-2">
@@ -440,7 +439,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                             <div className="mt-2 space-y-1.5">
                               {poll.options.map((opt) => {
                                 const isSelected = pv.selectedIds.includes(opt.id);
-                                const votes = opt.baseVotes + (pollHasVoted && isSelected ? 1 : 0);
+                                const votes = pollHasVoted && isSelected ? 1 : 0;
                                 const pct = pollFlatsVoted > 0 ? Math.round((votes / pollFlatsVoted) * 100) : 0;
                                 return (
                                   <div key={opt.id}>
@@ -1231,8 +1230,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                     const pv = pollVotes[poll.id] || { selectedIds: [], draftIds: [], isEditingVote: false };
                     const pollHasVoted = pv.selectedIds.length > 0;
                     const pollShowResults = pollHasVoted && !pv.isEditingVote;
-                    const pollBaseFlats = poll.options.reduce((sum, o) => sum + o.baseVotes, 0);
-                    const pollFlatsVoted = pollBaseFlats + (pollHasVoted ? 1 : 0);
+                    const pollFlatsVoted = pollHasVoted ? 1 : 0;
 
                     return (
                       <div key={poll.id} className="rounded-2xl border border-white/10 bg-[#071f1d]/90 p-3 shadow-lg">
@@ -1308,7 +1306,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                             <div className="mt-2.5 space-y-2.5">
                               {poll.options.map((opt) => {
                                 const isSelected = pv.selectedIds.includes(opt.id);
-                                const votes = opt.baseVotes + (isSelected ? 1 : 0);
+                                const votes = isSelected ? 1 : 0;
                                 const pct =
                                   pollFlatsVoted > 0 ? Math.round((votes / pollFlatsVoted) * 100) : 0;
 
