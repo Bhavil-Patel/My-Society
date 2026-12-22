@@ -31,6 +31,11 @@ const DEMO_POLL = {
   pickIndex: 1, // Warm Sandstone
 };
 
+const DEMO_NOTICE = {
+  title: "Water Tank Cleaning Schedule",
+  body: "Overhead water tanks in Tower A & B will be cleaned this Sunday from 9:00 am to 1:00 pm. Please store water in advance.",
+};
+
 function getFutureIsoDate(daysAhead = 7) {
   const d = new Date();
   d.setDate(d.getDate() + daysAhead);
@@ -121,9 +126,10 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   const [showNewPollModal, setShowNewPollModal] = useState(false);
   const [noticeAudienceError, setNoticeAudienceError] = useState("");
 
-  // 5-step scroll-driven animation state (Poll mode)
+  // 5-step scroll-driven animation state (Poll & Notice modes)
   const scrollTrackRef = useRef(null);
   const pollModalRef = useRef(null);
+  const noticeModalRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
   const isAnimatingRef = useRef(false);
@@ -135,6 +141,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   });
   const [pollStep, setPollStep] = useState(0); // 0..5
   const [pollAutoStep, setPollAutoStep] = useState("idle");
+  const [noticeAutoStep, setNoticeAutoStep] = useState("idle");
   const targetCloseDate = useMemo(() => getFutureIsoDate(7), []);
   const demoPollObj = useMemo(
     () => ({
@@ -152,6 +159,21 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
     }),
     [targetCloseDate]
   );
+  const demoNoticeObj = useMemo(() => {
+    const untilText = ` · until ${formatClose(targetCloseDate).split(",")[0]} ${targetCloseDate.split("-")[0]}`;
+    const sentAtText = formatDateTime(new Date());
+    return {
+      id: "notice-scroll-demo",
+      title: DEMO_NOTICE.title,
+      meta: `${sentAtText} · Whole society${untilText} · opened by 0/7`,
+      mobileMeta: `${sentAtText} · My Society Management`,
+      body: DEMO_NOTICE.body,
+      pinned: true,
+      important: true,
+      attachment: null,
+      attachments: [],
+    };
+  }, [targetCloseDate]);
 
   const clearStepTimers = useCallback(() => {
     stepTimersRef.current.forEach((id) => clearTimeout(id));
@@ -202,27 +224,201 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   }, []);
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    if (!isPoll) return;
     const targetStep = getStepFromProgress(Math.max(0, Math.min(1, latest)));
     requestStep(targetStep);
   });
 
   useEffect(() => {
-    if (!isPoll) {
-      clearStepTimers();
-      isAnimatingRef.current = false;
-      pendingStepRef.current = null;
-      return;
-    }
+    clearStepTimers();
     const initialStep = getStepFromProgress(Math.max(0, Math.min(1, scrollYProgress.get())));
     currentStepRef.current = initialStep;
     pendingStepRef.current = null;
     isAnimatingRef.current = false;
     setPollStep(initialStep);
-  }, [isPoll, scrollYProgress, clearStepTimers]);
+    setPollAutoStep("idle");
+    setNoticeAutoStep("idle");
+  }, [mode, scrollYProgress, clearStepTimers]);
 
   useEffect(() => {
-    if (!isPoll) return;
+    if (!isPoll) {
+      // 5-step sequential scroll animation for NOTICE mode
+      clearStepTimers();
+
+      const schedule = (fn, ms) => {
+        const id = setTimeout(fn, ms);
+        stepTimersRef.current.push(id);
+        return id;
+      };
+
+      const typeFast = (text, setter, stepMs, onDone) => {
+        let i = 0;
+        const iv = setInterval(() => {
+          i += 1;
+          setter(text.slice(0, i));
+          if (i >= text.length) {
+            clearInterval(iv);
+            stepIntervalsRef.current = stepIntervalsRef.current.filter((x) => x !== iv);
+            if (onDone) onDone();
+          }
+        }, stepMs);
+        stepIntervalsRef.current.push(iv);
+      };
+
+      const fillNoticeInstant = () => {
+        setNoticeTitle(DEMO_NOTICE.title);
+        setNoticeBody(DEMO_NOTICE.body);
+        setNoticeAudience("whole");
+        setNoticeImportant(true);
+        setNoticePinned(true);
+        setNoticeShowUntil(targetCloseDate);
+      };
+
+      const clearNoticeInstant = () => {
+        setNoticeTitle("");
+        setNoticeBody("");
+        setNoticeAudience("whole");
+        setNoticeImportant(false);
+        setNoticePinned(false);
+        setNoticeShowUntil("");
+      };
+
+      if (pollStep === 0) {
+        isAnimatingRef.current = false;
+        setNoticeAutoStep("idle");
+        setShowNewNoticeModal(false);
+        clearNoticeInstant();
+        setSentNotice(null);
+        setSelectedMobileNotice(null);
+        setNoticesList([]);
+        setNoticeScreen("detail");
+        setStage("idle");
+        finishCurrentStep();
+      } else if (pollStep === 1) {
+        // 1st scroll: click New Notice & open modal
+        isAnimatingRef.current = true;
+        clearNoticeInstant();
+        setSentNotice(null);
+        setSelectedMobileNotice(null);
+        setNoticesList([]);
+        setNoticeScreen("detail");
+        setStage("idle");
+        setNoticeAutoStep("click-new-notice");
+        schedule(() => {
+          setShowNewNoticeModal(true);
+          setNoticeAutoStep("modal-open");
+          if (noticeModalRef.current) noticeModalRef.current.scrollTop = 0;
+          schedule(() => finishCurrentStep(), 650);
+        }, 700);
+      } else if (pollStep === 2) {
+        // 2nd scroll: fill Notice form & smoothly scroll modal down
+        isAnimatingRef.current = true;
+        setSentNotice(null);
+        setSelectedMobileNotice(null);
+        setNoticesList([]);
+        setNoticeScreen("detail");
+        setStage("idle");
+        setShowNewNoticeModal(true);
+        clearNoticeInstant();
+        if (noticeModalRef.current) noticeModalRef.current.scrollTop = 0;
+
+        setNoticeAutoStep("typing-title");
+        typeFast(DEMO_NOTICE.title, setNoticeTitle, 38, () => {
+          schedule(() => {
+            setNoticeAutoStep("typing-body");
+            typeFast(DEMO_NOTICE.body, setNoticeBody, 24, () => {
+              schedule(() => {
+                setNoticeAutoStep("set-audience");
+                setNoticeAudience("whole");
+                if (noticeModalRef.current) {
+                  noticeModalRef.current.scrollTo({
+                    top: noticeModalRef.current.scrollHeight,
+                    behavior: "smooth",
+                  });
+                }
+                schedule(() => {
+                  setNoticeAutoStep("toggle-important");
+                  setNoticeImportant(true);
+                  schedule(() => {
+                    setNoticeAutoStep("toggle-pinned");
+                    setNoticePinned(true);
+                    schedule(() => {
+                      setNoticeAutoStep("set-date");
+                      setNoticeShowUntil(targetCloseDate);
+                      if (noticeModalRef.current) {
+                        noticeModalRef.current.scrollTo({
+                          top: noticeModalRef.current.scrollHeight,
+                          behavior: "smooth",
+                        });
+                      }
+                      schedule(() => finishCurrentStep(), 750);
+                    }, 550);
+                  }, 550);
+                }, 550);
+              }, 260);
+            });
+          }, 250);
+        });
+      } else if (pollStep === 3) {
+        // 3rd scroll: click Post Notice & notify on mobile lock screen
+        isAnimatingRef.current = true;
+        fillNoticeInstant();
+        setShowNewNoticeModal(true);
+        setNoticeAutoStep("click-post");
+        schedule(() => {
+          if (noticeModalRef.current) {
+            noticeModalRef.current.scrollTop = noticeModalRef.current.scrollHeight;
+          }
+        }, 30);
+        schedule(() => {
+          setShowNewNoticeModal(false);
+          setSentNotice(demoNoticeObj);
+          setSelectedMobileNotice(demoNoticeObj);
+          setNoticesList([demoNoticeObj]);
+          setNoticeScreen("detail");
+          setStage("sent");
+          setNoticeAutoStep("sent");
+          schedule(() => finishCurrentStep(), 900);
+        }, 750);
+      } else if (pollStep === 4) {
+        // 4th scroll: tap lock screen notification & open notice detail
+        isAnimatingRef.current = true;
+        fillNoticeInstant();
+        setShowNewNoticeModal(false);
+        setSentNotice(demoNoticeObj);
+        setSelectedMobileNotice(demoNoticeObj);
+        setNoticesList([demoNoticeObj]);
+        setNoticeScreen("detail");
+        setStage("sent");
+        setNoticeAutoStep("tap-notif");
+        schedule(() => {
+          setStage("opened");
+          setNoticeAutoStep("opened");
+          schedule(() => finishCurrentStep(), 750);
+        }, 750);
+      } else if (pollStep === 5) {
+        // 5th scroll: tap back arrow & view pinned Important notice in Notices list
+        isAnimatingRef.current = true;
+        fillNoticeInstant();
+        setShowNewNoticeModal(false);
+        setSentNotice(demoNoticeObj);
+        setSelectedMobileNotice(demoNoticeObj);
+        setNoticesList([demoNoticeObj]);
+        setStage("opened");
+        setNoticeScreen("detail");
+        setNoticeAutoStep("tap-back");
+        schedule(() => {
+          setNoticeScreen("list");
+          setStage("acted");
+          setNoticeAutoStep("done");
+          schedule(() => finishCurrentStep(), 950);
+        }, 750);
+      }
+
+      return () => {
+        clearStepTimers();
+      };
+    }
+
     clearStepTimers();
 
     const schedule = (fn, ms) => {
@@ -448,7 +644,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
     return () => {
       clearStepTimers();
     };
-  }, [isPoll, pollStep, targetCloseDate, demoPollObj, clearStepTimers, finishCurrentStep]);
+  }, [isPoll, pollStep, targetCloseDate, demoPollObj, demoNoticeObj, clearStepTimers, finishCurrentStep]);
 
   const dismissNoticeToast = () => {
     if (noticeToastTimerRef.current) {
@@ -496,112 +692,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
         ? noticeBuildings.join(" & ")
         : "No buildings chosen";
 
-  /* ---------- Admin handlers ---------- */
-  const handleAdminSend = (e) => {
-    e.preventDefault();
-    if (isPoll) return;
-    if (!noticeTitle.trim() || !noticeBody.trim()) return;
-    if (noticeAudience === "buildings" && noticeBuildings.length === 0) {
-      setNoticeAudienceError("Please select at least one building.");
-      return;
-    }
-    setNoticeAudienceError("");
-    const untilText = noticeShowUntil
-      ? ` · until ${formatClose(noticeShowUntil).split(",")[0]} ${noticeShowUntil.split("-")[0]}`
-      : "";
-    const sentAtText = formatDateTime(new Date());
-    const newNotice = {
-      id: `n-${Date.now()}`,
-      title: noticeTitle.trim(),
-      meta: `${sentAtText} · ${noticeAudienceLabel}${untilText} · opened by 0/7`,
-      mobileMeta: `${sentAtText} · My Society Management`,
-      body: noticeBody.trim(),
-      pinned: noticePinned,
-      important: noticeImportant,
-      attachment: noticeAttachments[0]?.name || null,
-      attachments: [...noticeAttachments],
-    };
-    const hasOpenNotice =
-      (stage === "opened" || stage === "acted") &&
-      noticeScreen === "detail" &&
-      Boolean(selectedMobileNotice);
-    setSentNotice(newNotice);
-    setNoticePage(1);
-    setNoticesList((prev) =>
-      noticePinned ? [newNotice, ...prev] : [...prev.filter((n) => n.pinned), newNotice, ...prev.filter((n) => !n.pinned)]
-    );
-    if (hasOpenNotice) {
-      showNoticeToast(newNotice);
-    } else {
-      setSelectedMobileNotice(newNotice);
-      setNoticeScreen("detail");
-      dismissNoticeToast();
-    }
-    // Clear notice form after sending
-    setNoticeTitle("");
-    setNoticeBody("");
-    setNoticeAudience("whole");
-    setNoticeBuildings(BUILDINGS);
-    setNoticeImportant(false);
-    setNoticePinned(false);
-    setNoticeShowUntil("");
-    setNoticeAttachments([]);
-    setShowNewNoticeModal(false);
-    setStage((prev) =>
-      prev === "opened" || prev === "acted" ? "opened" : "sent"
-    );
-  };
-
-  const toggleNoticeBuilding = (b) => {
-    setNoticeAudienceError("");
-    setNoticeBuildings((list) =>
-      list.includes(b) ? list.filter((x) => x !== b) : [...list, b]
-    );
-  };
-
-  const handleNoticeFileChange = (e) => {
-    const files = Array.from(e.target.files || []).map((f) => {
-      noticeAttachmentIdRef.current += 1;
-      const isImage = f.type.startsWith("image/");
-      const url = isImage ? URL.createObjectURL(f) : null;
-      if (url) noticeObjectUrlsRef.current.add(url);
-      return {
-        id: `att-${noticeAttachmentIdRef.current}`,
-        name: f.name,
-        url,
-        isImage,
-      };
-    });
-    if (!files.length) return;
-    setNoticeAttachments((prev) => {
-      const merged = [...prev, ...files];
-      const kept = merged.slice(0, 5);
-      merged.slice(5).forEach((dropped) => {
-        if (dropped.url) {
-          URL.revokeObjectURL(dropped.url);
-          noticeObjectUrlsRef.current.delete(dropped.url);
-        }
-      });
-      return kept;
-    });
-    e.target.value = "";
-  };
-
-  const removeNoticeAttachment = (id) =>
-    setNoticeAttachments((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target?.url) {
-        URL.revokeObjectURL(target.url);
-        noticeObjectUrlsRef.current.delete(target.url);
-      }
-      return prev.filter((item) => item.id !== id);
-    });
-
   /* ---------- Resident handlers ---------- */
-  const handleTapNotification = () => {
-    if (stage === "sent") setStage("opened");
-  };
-
   // Flats can change their vote until the poll closes
   const handleStartChangeVote = (pollId) => {
     setPollVotes((prev) => {
@@ -642,14 +733,10 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
 
   return (
     <div
-      ref={isPoll ? scrollTrackRef : undefined}
-      className={isPoll ? "relative min-h-[260vh]" : ""}
+      ref={scrollTrackRef}
+      className="relative min-h-[260vh]"
     >
-      <div
-        className={
-          isPoll ? "sticky top-0 flex min-h-screen items-center py-12" : ""
-        }
-      >
+      <div className="sticky top-0 flex min-h-screen items-center py-12">
         <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
       {/* LEFT SECTION: Admin Panel */}
       <div className="lg:col-span-7">
@@ -1020,11 +1107,16 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setShowNewNoticeModal(true)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0b6e63] px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-xs transition hover:bg-[#095c53]"
+                        tabIndex={-1}
+                        className={`pointer-events-none relative inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0b6e63] px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-xs transition ${
+                          noticeAutoStep === "click-new-notice"
+                            ? "scale-[0.95] ring-2 ring-[#3de0c6] ring-offset-1"
+                            : ""
+                        }`}
                       >
                         <Plus className="h-3 w-3" />
                         New Notice
+                        <TapPulse active={noticeAutoStep === "click-new-notice"} />
                       </button>
                     </div>
 
@@ -1117,34 +1209,35 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
-                          className="absolute inset-0 z-20 flex items-center justify-center bg-slate-900/45 p-2.5 backdrop-blur-[1px]"
+                          className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-slate-900/45 p-2 backdrop-blur-[1px]"
                         >
                           <motion.div
+                            ref={noticeModalRef}
                             initial={{ opacity: 0, scale: 0.96, y: 8 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.96, y: 8 }}
-                            className="max-h-full w-full max-w-[335px] overflow-y-auto rounded-2xl bg-white p-3.5 shadow-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                            className="max-h-full w-full max-w-[335px] overflow-y-auto rounded-2xl bg-white p-3 shadow-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                           >
                             <div className="flex items-start justify-between">
                               <div>
-                                <h4 className="text-[13px] font-bold text-slate-900">
+                                <h4 className="text-[12.5px] font-bold text-slate-900">
                                   New notice
                                 </h4>
-                                <p className="text-[9.5px] text-slate-500">
+                                <p className="text-[9px] text-slate-500">
                                   Residents get a notification as soon as you post.
                                 </p>
                               </div>
                               <button
                                 type="button"
-                                onClick={() => setShowNewNoticeModal(false)}
+                                tabIndex={-1}
                                 aria-label="Close modal"
-                                className="rounded-md p-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                                className="pointer-events-none rounded-md p-0.5 text-slate-400"
                               >
                                 <X className="h-3.5 w-3.5" />
                               </button>
                             </div>
 
-                            <form onSubmit={handleAdminSend} className="mt-2.5 space-y-2">
+                            <form onSubmit={(e) => e.preventDefault()} className="mt-2 space-y-1.5">
                               {/* Title */}
                               <div>
                                 <label className="mb-1 block text-[10px] font-semibold text-slate-800">
@@ -1153,9 +1246,13 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                 <input
                                   type="text"
                                   value={noticeTitle}
-                                  onChange={(e) => setNoticeTitle(e.target.value)}
-                                  required
-                                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[10px] text-slate-900 focus:border-[#0d7a6f] focus:outline-none"
+                                  readOnly
+                                  placeholder="Type notice title..."
+                                  className={`w-full rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] text-slate-900 placeholder-slate-400 transition focus:outline-none ${
+                                    noticeAutoStep === "typing-title"
+                                      ? "border-2 border-[#0d7a6f] bg-white shadow-[0_0_0_2px_rgba(13,122,111,0.12)]"
+                                      : "border border-slate-300"
+                                  }`}
                                 />
                               </div>
 
@@ -1167,9 +1264,13 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                 <textarea
                                   rows={3}
                                   value={noticeBody}
-                                  onChange={(e) => setNoticeBody(e.target.value)}
-                                  required
-                                  className="w-full resize-none rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[9.5px] leading-snug text-slate-900 focus:border-[#0d7a6f] focus:outline-none"
+                                  readOnly
+                                  placeholder="Write notice details..."
+                                  className={`w-full resize-none rounded-lg bg-slate-50 px-2.5 py-1.5 text-[9.5px] leading-snug text-slate-900 placeholder-slate-400 transition focus:outline-none ${
+                                    noticeAutoStep === "typing-body"
+                                      ? "border-2 border-[#0d7a6f] bg-white shadow-[0_0_0_2px_rgba(13,122,111,0.12)]"
+                                      : "border border-slate-300"
+                                  }`}
                                 />
                               </div>
 
@@ -1178,7 +1279,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                 <label className="mb-1 block text-[10px] font-semibold text-slate-800">
                                   Send to
                                 </label>
-                                <div className="flex flex-wrap items-center gap-1.5">
+                                <div className="pointer-events-none flex flex-wrap items-center gap-1.5">
                                   {[
                                     { key: "whole", label: "Whole Society" },
                                     { key: "buildings", label: "Chosen Buildings" },
@@ -1186,51 +1287,37 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                     <button
                                       key={a.key}
                                       type="button"
-                                      onClick={() => setNoticeAudience(a.key)}
-                                      className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold transition ${noticeAudience === a.key
-                                        ? "bg-[#0b6e63] text-white"
-                                        : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                                        }`}
+                                      tabIndex={-1}
+                                      className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold transition ${
+                                        noticeAudience === a.key
+                                          ? `bg-[#0b6e63] text-white ${
+                                              noticeAutoStep === "set-audience"
+                                                ? "ring-2 ring-[#3de0c6] ring-offset-1"
+                                                : ""
+                                            }`
+                                          : "border border-slate-300 bg-white text-slate-700"
+                                      }`}
                                     >
                                       {a.label}
                                     </button>
                                   ))}
                                 </div>
-                                {noticeAudience === "buildings" && (
-                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                    {BUILDINGS.map((b) => {
-                                      const on = noticeBuildings.includes(b);
-                                      return (
-                                        <button
-                                          key={b}
-                                          type="button"
-                                          onClick={() => toggleNoticeBuilding(b)}
-                                          className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold transition ${on
-                                            ? "bg-[#0b6e63]/15 text-[#0b6e63] ring-1 ring-[#0b6e63]/40"
-                                            : "bg-slate-100 text-slate-500 ring-1 ring-slate-200"
-                                            }`}
-                                        >
-                                          {b}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                                {noticeAudience === "buildings" && noticeAudienceError && (
-                                  <p className="mt-1 text-[9px] font-medium text-red-600">
-                                    {noticeAudienceError}
-                                  </p>
-                                )}
                               </div>
 
                               {/* Toggles: Important & Pin to top */}
-                              <div className="flex flex-wrap items-center gap-3 pt-0.5">
-                                <div className="flex items-center gap-1.5">
+                              <div className="pointer-events-none flex flex-wrap items-center gap-3 pt-0.5">
+                                <div
+                                  className={`flex items-center gap-1.5 rounded-full px-1 py-0.5 transition ${
+                                    noticeAutoStep === "toggle-important"
+                                      ? "ring-2 ring-[#3de0c6]/70"
+                                      : ""
+                                  }`}
+                                >
                                   <button
                                     type="button"
+                                    tabIndex={-1}
                                     role="switch"
                                     aria-checked={noticeImportant}
-                                    onClick={() => setNoticeImportant((v) => !v)}
                                     className={`relative h-4 w-7 shrink-0 rounded-full transition ${noticeImportant ? "bg-[#0b6e63]" : "bg-slate-300"
                                       }`}
                                   >
@@ -1244,12 +1331,18 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                   </span>
                                 </div>
 
-                                <div className="flex items-center gap-1.5">
+                                <div
+                                  className={`flex items-center gap-1.5 rounded-full px-1 py-0.5 transition ${
+                                    noticeAutoStep === "toggle-pinned"
+                                      ? "ring-2 ring-[#3de0c6]/70"
+                                      : ""
+                                  }`}
+                                >
                                   <button
                                     type="button"
+                                    tabIndex={-1}
                                     role="switch"
                                     aria-checked={noticePinned}
-                                    onClick={() => setNoticePinned((v) => !v)}
                                     className={`relative h-4 w-7 shrink-0 rounded-full transition ${noticePinned ? "bg-[#0b6e63]" : "bg-slate-300"
                                       }`}
                                   >
@@ -1272,72 +1365,29 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                 <input
                                   type="date"
                                   value={noticeShowUntil}
-                                  onChange={(e) => setNoticeShowUntil(e.target.value)}
-                                  className="w-36 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[10px] text-slate-800 focus:border-[#0d7a6f] focus:outline-none"
+                                  readOnly
+                                  className={`w-36 rounded-lg bg-slate-50 px-2.5 py-1 text-[10px] text-slate-800 transition focus:outline-none ${
+                                    noticeAutoStep === "set-date"
+                                      ? "border-2 border-[#0d7a6f] bg-white shadow-[0_0_0_2px_rgba(13,122,111,0.12)]"
+                                      : "border border-slate-300"
+                                  }`}
                                 />
                                 <p className="mt-0.5 text-[8.5px] text-slate-500">
                                   After this day it disappears from residents&apos; apps.
                                 </p>
                               </div>
 
-                              {/* Attachments (optional) */}
-                              <div>
-                                <label className="mb-1 block text-[10px] font-semibold text-slate-800">
-                                  Attachments (optional)
-                                </label>
-                                <input
-                                  ref={noticeFileInputRef}
-                                  type="file"
-                                  accept="image/*,.pdf"
-                                  multiple
-                                  onChange={handleNoticeFileChange}
-                                  className="hidden"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => noticeFileInputRef.current?.click()}
-                                  className="flex w-full items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-left text-[10px] text-slate-700 transition hover:bg-slate-100"
-                                >
-                                  <span className="font-semibold text-slate-900">
-                                    Choose Files
-                                  </span>
-                                  <span className="truncate text-slate-600">
-                                    {noticeAttachments.length > 0
-                                      ? noticeAttachments[noticeAttachments.length - 1].name
-                                      : "No file chosen"}
-                                  </span>
-                                </button>
-                                {noticeAttachments.length > 0 && (
-                                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                    {noticeAttachments.map((file) => (
-                                      <span
-                                        key={file.id}
-                                        className="inline-flex items-center gap-1 text-[9px] text-slate-700"
-                                      >
-                                        <Paperclip className="h-2.5 w-2.5 text-slate-500" />
-                                        <span>{file.name}</span>
-                                        <button
-                                          type="button"
-                                          onClick={() => removeNoticeAttachment(file.id)}
-                                          aria-label={`Remove ${file.name}`}
-                                          className="rounded text-slate-400 hover:text-slate-700"
-                                        >
-                                          <X className="h-2.5 w-2.5" />
-                                        </button>
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-                                <p className="mt-0.5 text-[8.5px] text-slate-500">
-                                  Images or PDF, up to 5.
-                                </p>
-                              </div>
-
                               <button
-                                type="submit"
-                                className="mt-1 w-full rounded-lg bg-[#0b6e63] py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-[#095c53] active:scale-[0.99]"
+                                type="button"
+                                tabIndex={-1}
+                                className={`pointer-events-none relative mt-1 w-full rounded-lg bg-[#0b6e63] py-2 text-[11px] font-bold text-white shadow-sm transition ${
+                                  noticeAutoStep === "click-post"
+                                    ? "scale-[0.97] bg-[#095c53] ring-2 ring-[#3de0c6] ring-offset-1"
+                                    : ""
+                                }`}
                               >
                                 Post Notice
+                                <TapPulse active={noticeAutoStep === "click-post"} />
                               </button>
                             </form>
                           </motion.div>
@@ -1378,6 +1428,21 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                 >
                   3. Read Notice in App
                 </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10.5px] font-medium text-[#8ff3e4]/85 tabular-nums">
+                  {pollStep === 0
+                    ? "Scroll ↓"
+                    : pollStep === 5
+                      ? "5 / 5 · Done"
+                      : `Step ${pollStep} / 5`}
+                </span>
+                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-[#3de0c6] transition-all duration-300"
+                    style={{ width: `${(pollStep / 5) * 100}%` }}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -1439,24 +1504,32 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                 <div className="relative z-10 mx-3 mt-7">
                   <motion.button
                     type="button"
-                    onClick={isPoll ? undefined : handleTapNotification}
+                    onClick={undefined}
                     initial={{ opacity: 0, y: -18, scale: 0.95 }}
                     animate={{
                       opacity: 1,
                       y: 0,
-                      scale: isPoll && pollAutoStep === "tap-notif" ? 0.96 : 1,
+                      scale:
+                        (isPoll && pollAutoStep === "tap-notif") ||
+                        (!isPoll && noticeAutoStep === "tap-notif")
+                          ? 0.96
+                          : 1,
                     }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ type: "spring", stiffness: 320, damping: 24 }}
                     className={`group relative w-full rounded-[26px] bg-[#1e1c1a]/95 px-3.5 py-3.5 text-left shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-xl transition ${
-                      isPoll
-                        ? pollAutoStep === "tap-notif"
-                          ? "ring-2 ring-[#3de0c6]"
-                          : ""
-                        : "cursor-pointer hover:bg-[#25221f]/95"
+                      (isPoll && pollAutoStep === "tap-notif") ||
+                      (!isPoll && noticeAutoStep === "tap-notif")
+                        ? "ring-2 ring-[#3de0c6]"
+                        : ""
                     }`}
                   >
-                    <TapPulse active={isPoll && pollAutoStep === "tap-notif"} />
+                    <TapPulse
+                      active={
+                        (isPoll && pollAutoStep === "tap-notif") ||
+                        (!isPoll && noticeAutoStep === "tap-notif")
+                      }
+                    />
                     <div className="flex items-center gap-3">
                       <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#19b5a3]">
                         <SocietyBadgeIcon className="h-4 w-4" />
@@ -1863,11 +1936,16 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                 <div className="flex items-center gap-3 bg-[#0d3b32] px-3.5 pt-8 pb-3">
                   <button
                     type="button"
-                    onClick={() => setNoticeScreen("list")}
+                    tabIndex={-1}
                     aria-label="Back to Community notices"
-                    className="rounded-full p-0.5 text-white/90 transition hover:bg-white/10"
+                    className={`pointer-events-none relative rounded-full p-0.5 text-white/90 transition ${
+                      noticeAutoStep === "tap-back"
+                        ? "scale-[0.9] bg-white/15 ring-2 ring-[#3de0c6]"
+                        : ""
+                    }`}
                   >
                     <ArrowLeft className="h-4 w-4" />
+                    <TapPulse active={noticeAutoStep === "tap-back"} />
                   </button>
                   <span className="text-[14px] font-semibold tracking-tight text-white">
                     Notices
