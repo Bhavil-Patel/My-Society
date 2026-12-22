@@ -7,7 +7,7 @@ const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function buildWhatsAppUrl() {
-    const encoded = encodeURIComponent(whatsappMessage);
+    const encoded = encodeURIComponent(whatsappMessage || "");
     const cleanPhone = whatsappNumber ? whatsappNumber.replace(/[^\d]/g, "") : "";
     return cleanPhone
         ? `https://wa.me/${cleanPhone}?text=${encoded}`

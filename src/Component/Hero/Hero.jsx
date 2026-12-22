@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { useGateDrive } from "./useGateDrive";
 import { CameraPreview } from "./CameraPreview";
 import { VehicleLogHighlight } from "./VehicleLogHighlight";
@@ -29,7 +30,7 @@ const Grad = ({ id, stops, to = [0, 1], radial, c }) => {
   );
 };
 
-export default function Hero({ onScrollStateChange }) {
+export default function Hero({ onScrollStateChange, introDone = true, navUnlockTrigger = 0 }) {
   const rootRef = useRef(null);
   const sceneRef = useRef(null);
   const copyRef = useRef(null);
@@ -44,7 +45,20 @@ export default function Hero({ onScrollStateChange }) {
 
   const [selectedRole, setSelectedRole] = useState("resident");
 
-  const { atGate, atComputer, previewState, logAdded, mobileState, residentNotified, homeScrollReady, restartFromStart } = useGateDrive({
+  const {
+    atGate,
+    atComputer,
+    previewState,
+    logAdded,
+    mobileState,
+    residentNotified,
+    homeScrollReady,
+    heroStage,
+    totalStages,
+    heroComplete,
+    scrollProgress,
+    restartFromStart,
+  } = useGateDrive({
     rootRef,
     sceneRef,
     copyRef,
@@ -58,6 +72,8 @@ export default function Hero({ onScrollStateChange }) {
     residentHomeRef,
     onScrollStateChange,
     selectedRole,
+    introDone,
+    navUnlockTrigger,
   });
 
   const handleRoleChange = (roleId) => {
@@ -147,8 +163,36 @@ export default function Hero({ onScrollStateChange }) {
         </div>
       </div>
 
+      {/* Hero Scroll Progress Rail */}
+      {introDone && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2 sm:right-5 sm:flex"
+        >
+          <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-[#021516]/25 backdrop-blur-sm">
+            <div
+              className="w-full rounded-full bg-gradient-to-b from-[#0fa3a8] to-[#8ff3e4] transition-[height] duration-300 ease-out"
+              style={{ height: `${Math.max(10, Math.round(scrollProgress * 100))}%` }}
+            />
+          </div>
+          <span className="rounded-full border border-[#0fa3a8]/30 bg-[#021516]/80 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#8ff3e4] backdrop-blur-md">
+            {heroComplete ? "DONE" : `${Math.min(heroStage, totalStages)}/${totalStages}`}
+          </span>
+        </div>
+      )}
+
+      {introDone && heroStage === 0 && (
+        <div className="pointer-events-none absolute bottom-14 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
+          <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-4 py-2 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:text-xs">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
+            <span>Scroll down to start the gate animation</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 animate-bounce" />
+          </div>
+        </div>
+      )}
+
       {atGate && !previewState.active && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-6">
+        <div className="pointer-events-none absolute bottom-14 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
           <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
             <span>
@@ -171,7 +215,7 @@ export default function Hero({ onScrollStateChange }) {
       <ComputerLogScreen ref={computerRef} logAdded={logAdded} selectedRole={selectedRole} />
 
       {atComputer && !mobileState.active && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 z-40 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-6">
+        <div className="pointer-events-none absolute bottom-14 left-1/2 z-40 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
           <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
             <span>
@@ -196,7 +240,7 @@ export default function Hero({ onScrollStateChange }) {
       <ResidentHomeScene ref={residentHomeRef} notified={residentNotified} selectedRole={selectedRole} />
 
       {residentNotified && homeScrollReady && (selectedRole === "service-partner" || selectedRole === "visitor") && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 sm:bottom-6">
+        <div className="pointer-events-none absolute bottom-14 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
           <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
             <span>
@@ -204,6 +248,16 @@ export default function Hero({ onScrollStateChange }) {
                 ? "Entry approved • Scroll again to return to gate"
                 : "Notification sent • Scroll again to hand parcel to guard"}
             </span>
+          </div>
+        </div>
+      )}
+
+      {heroComplete && (
+        <div className="pointer-events-none absolute bottom-14 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
+          <div className="flex items-center justify-center gap-2 rounded-full border border-[#8ff3e4]/60 bg-[#0b4a4d]/90 px-4 py-2 text-center text-[11px] font-semibold tracking-wide text-[#e6fbf8] shadow-[0_14px_34px_rgba(2,21,22,0.4)] backdrop-blur-md sm:text-xs">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#8ff3e4]" />
+            <span>Scroll down for Community section</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 animate-bounce text-[#8ff3e4]" />
           </div>
         </div>
       )}

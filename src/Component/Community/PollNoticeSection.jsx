@@ -75,10 +75,14 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   const [noticeToast, setNoticeToast] = useState(null);
   const noticeToastTimerRef = useRef(null);
   const noticeFileInputRef = useRef(null);
+  const noticeAttachmentIdRef = useRef(0);
+  const noticeObjectUrlsRef = useRef(new Set());
 
   // Flow state: "idle" -> "sent" (lock screen) -> "opened" (app) -> "acted" (voted / acknowledged)
   const [stage, setStage] = useState("idle");
   const [showNewPollModal, setShowNewPollModal] = useState(false);
+  const [audienceError, setAudienceError] = useState("");
+  const [noticeAudienceError, setNoticeAudienceError] = useState("");
 
   const dismissNoticeToast = () => {
     if (noticeToastTimerRef.current) {
@@ -107,10 +111,13 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   }, [mode]);
 
   useEffect(() => {
+    const objectUrls = noticeObjectUrlsRef.current;
     return () => {
       if (noticeToastTimerRef.current) {
         clearTimeout(noticeToastTimerRef.current);
       }
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      objectUrls.clear();
     };
   }, []);
 
@@ -132,11 +139,16 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
   const handleAdminSend = (e) => {
     e.preventDefault();
     if (isPoll) {
+      if (!pollQuestion.trim()) return;
       const validOptions = pollOptions
         .filter((o) => o.label.trim())
         .map((o) => ({ ...o, label: o.label.trim() }));
       if (validOptions.length < 2) return;
-      if (audience === "buildings" && chosenBuildings.length === 0) return;
+      if (audience === "buildings" && chosenBuildings.length === 0) {
+        setAudienceError("Please select at least one building.");
+        return;
+      }
+      setAudienceError("");
       const newPoll = {
         id: `poll-${Date.now()}`,
         question: pollQuestion.trim(),
@@ -163,7 +175,11 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
       setShowNewPollModal(false);
     } else {
       if (!noticeTitle.trim() || !noticeBody.trim()) return;
-      if (noticeAudience === "buildings" && noticeBuildings.length === 0) return;
+      if (noticeAudience === "buildings" && noticeBuildings.length === 0) {
+        setNoticeAudienceError("Please select at least one building.");
+        return;
+      }
+      setNoticeAudienceError("");
       const untilText = noticeShowUntil
         ? ` · until ${formatClose(noticeShowUntil).split(",")[0]} ${noticeShowUntil.split("-")[0]}`
         : "";
@@ -211,27 +227,50 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
     );
   };
 
-  const toggleNoticeBuilding = (b) =>
+  const toggleNoticeBuilding = (b) => {
+    setNoticeAudienceError("");
     setNoticeBuildings((list) =>
       list.includes(b) ? list.filter((x) => x !== b) : [...list, b]
     );
+  };
 
   const handleNoticeFileChange = (e) => {
-    const files = Array.from(e.target.files || []).map((f) => ({
-      name: f.name,
-      url: f.type.startsWith("image/") ? URL.createObjectURL(f) : null,
-      isImage: f.type.startsWith("image/"),
-    }));
+    const files = Array.from(e.target.files || []).map((f) => {
+      noticeAttachmentIdRef.current += 1;
+      const isImage = f.type.startsWith("image/");
+      const url = isImage ? URL.createObjectURL(f) : null;
+      if (url) noticeObjectUrlsRef.current.add(url);
+      return {
+        id: `att-${noticeAttachmentIdRef.current}`,
+        name: f.name,
+        url,
+        isImage,
+      };
+    });
     if (!files.length) return;
     setNoticeAttachments((prev) => {
       const merged = [...prev, ...files];
-      return merged.slice(0, 5);
+      const kept = merged.slice(0, 5);
+      merged.slice(5).forEach((dropped) => {
+        if (dropped.url) {
+          URL.revokeObjectURL(dropped.url);
+          noticeObjectUrlsRef.current.delete(dropped.url);
+        }
+      });
+      return kept;
     });
     e.target.value = "";
   };
 
-  const removeNoticeAttachment = (name) =>
-    setNoticeAttachments((prev) => prev.filter((item) => item.name !== name));
+  const removeNoticeAttachment = (id) =>
+    setNoticeAttachments((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.url) {
+        URL.revokeObjectURL(target.url);
+        noticeObjectUrlsRef.current.delete(target.url);
+      }
+      return prev.filter((item) => item.id !== id);
+    });
 
   const updateOption = (id, label) =>
     setPollOptions((opts) => opts.map((o) => (o.id === id ? { ...o, label } : o)));
@@ -250,11 +289,12 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
 
   const toggleMultiple = () => {
     setAllowMultiple((v) => !v);
-    if (stage === "acted") setStage("opened");
   };
 
-  const toggleBuilding = (b) =>
+  const toggleBuilding = (b) => {
+    setAudienceError("");
     setChosenBuildings((list) => (list.includes(b) ? list.filter((x) => x !== b) : [...list, b]));
+  };
 
   /* ---------- Resident handlers ---------- */
   const handleTapNotification = () => {
@@ -598,6 +638,11 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                     })}
                                   </div>
                                 )}
+                                {audience === "buildings" && audienceError && (
+                                  <p className="mt-1 text-[9px] font-medium text-red-600">
+                                    {audienceError}
+                                  </p>
+                                )}
                               </div>
 
                               <button
@@ -863,6 +908,11 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                     })}
                                   </div>
                                 )}
+                                {noticeAudience === "buildings" && noticeAudienceError && (
+                                  <p className="mt-1 text-[9px] font-medium text-red-600">
+                                    {noticeAudienceError}
+                                  </p>
+                                )}
                               </div>
 
                               {/* Toggles: Important & Pin to top */}
@@ -953,14 +1003,14 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                     {noticeAttachments.map((file) => (
                                       <span
-                                        key={file.name}
+                                        key={file.id}
                                         className="inline-flex items-center gap-1 text-[9px] text-slate-700"
                                       >
                                         <Paperclip className="h-2.5 w-2.5 text-slate-500" />
                                         <span>{file.name}</span>
                                         <button
                                           type="button"
-                                          onClick={() => removeNoticeAttachment(file.name)}
+                                          onClick={() => removeNoticeAttachment(file.id)}
                                           aria-label={`Remove ${file.name}`}
                                           className="rounded text-slate-400 hover:text-slate-700"
                                         >
@@ -1520,10 +1570,10 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                     if (activeAtts.length === 0) return null;
                     return (
                       <div className="mt-4 space-y-2.5">
-                        {activeAtts.map((att) =>
+                        {activeAtts.map((att, idx) =>
                           att.url && att.isImage ? (
                             <div
-                              key={att.name}
+                              key={att.id || `${att.name}-${idx}`}
                               className="overflow-hidden rounded-xl border border-white/10 bg-[#181c1f] shadow-lg"
                             >
                               <img
@@ -1534,7 +1584,7 @@ export function PollNoticeSection({ mode = "poll", onSelectCommunity }) {
                             </div>
                           ) : (
                             <div
-                              key={att.name}
+                              key={att.id || `${att.name}-${idx}`}
                               className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[10.5px] text-white/90"
                             >
                               <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#3de0c6]" />

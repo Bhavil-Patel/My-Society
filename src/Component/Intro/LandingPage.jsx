@@ -75,6 +75,8 @@ export default function LandingPage({
   }, [isLocked]);
 
   useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
     const cv = canvasRef.current;
     if (!cv) return;
     const cx = cv.getContext("2d");

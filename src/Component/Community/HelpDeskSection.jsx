@@ -126,7 +126,7 @@ export function HelpDeskSection({ onSelectCommunity }) {
     );
     if (category === id) {
       const nextVisible = categories.find((c) => c.id !== id && c.shown);
-      if (nextVisible) setCategory(nextVisible.id);
+      setCategory(nextVisible ? nextVisible.id : "");
     }
   };
 
@@ -154,6 +154,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
   const handlePhotoChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
@@ -167,7 +171,8 @@ export function HelpDeskSection({ onSelectCommunity }) {
     e.preventDefault();
     const title = issueTitle.trim();
     if (!title) return;
-    const chosenCat = categories.find((c) => c.id === category);
+    const chosenCat = categories.find((c) => c.id === category && c.shown);
+    if (!chosenCat) return;
     const maxId = tickets.reduce((max, t) => Math.max(max, Number(t.id) || 0), 0);
     const newId = maxId + 1;
     const isCommonArea = locationChoice === "Common Area";
@@ -220,7 +225,7 @@ export function HelpDeskSection({ onSelectCommunity }) {
     setMobileComment("");
   };
 
-  const handleStatusChange = (id, nextStatus) => {
+  const handleStatusChange = (id, nextStatus, author = "Society office") => {
     setTickets((prev) =>
       prev.map((t) => {
         if (t.id !== id) return t;
@@ -233,7 +238,7 @@ export function HelpDeskSection({ onSelectCommunity }) {
             {
               id: `st-${Date.now()}`,
               type: "status",
-              author: "Society office",
+              author,
               text: `Status: ${nextStatus}`,
               time: "Just now",
             },
@@ -241,11 +246,13 @@ export function HelpDeskSection({ onSelectCommunity }) {
         };
       })
     );
-    notifyMobileIfNotViewing(
-      id,
-      `Complaint #${id} updated`,
-      `Status changed to ${nextStatus}`
-    );
+    if (author === "Society office") {
+      notifyMobileIfNotViewing(
+        id,
+        `Complaint #${id} updated`,
+        `Status changed to ${nextStatus}`
+      );
+    }
   };
 
   const handleAssigneeChange = (id, nextAssignee) => {
@@ -944,7 +951,11 @@ export function HelpDeskSection({ onSelectCommunity }) {
                           <button
                             type="button"
                             onClick={() =>
-                              handleStatusChange(activeMobileTicket.id, "Closed")
+                              handleStatusChange(
+                                activeMobileTicket.id,
+                                "Closed",
+                                activeMobileTicket.resident
+                              )
                             }
                             className="mt-2 w-full rounded-lg bg-[#8c3b3f] py-2 text-[10.5px] font-semibold text-white transition hover:bg-[#9f4449] active:scale-[0.98]"
                           >

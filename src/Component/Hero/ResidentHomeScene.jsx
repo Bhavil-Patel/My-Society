@@ -16,10 +16,6 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
   const [visitorPhase, setVisitorPhase] = useState({ seconds: 115, pressing: false, allowed: false });
 
   useEffect(() => {
-    if (!notified || selectedRole !== "visitor") {
-      setVisitorPhase({ seconds: 115, pressing: false, allowed: false });
-      return;
-    }
     setVisitorPhase({ seconds: 115, pressing: false, allowed: false });
   }, [notified, selectedRole]);
 
@@ -108,7 +104,7 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
       />
 
       {/* Enlarged Lock Screen View of the Man's Mobile Phone */}
-      <div className="pointer-events-none relative z-10 flex h-full w-full items-end justify-center p-3 pb-3 sm:items-center sm:justify-end sm:p-5 lg:pr-8 xl:pr-14">
+      <div className="pointer-events-none relative z-10 flex h-full w-full items-end justify-center p-3 pb-12 sm:items-center sm:justify-end sm:p-5 lg:pr-8 xl:pr-14">
         <div
           className={`w-[min(76vw,252px)] transition-all duration-700 ease-out sm:w-[270px] lg:w-[285px] ${
             notified

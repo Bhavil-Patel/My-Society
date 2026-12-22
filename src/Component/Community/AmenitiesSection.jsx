@@ -87,6 +87,15 @@ function parseTimeToMinutes(hhmm) {
   return h * 60 + m;
 }
 
+function isDateOpenForAmenity(dateIso, openDays) {
+  if (!openDays || openDays.length === 0) return false;
+  if (openDays.length === 7) return true;
+  const dt = new Date(`${dateIso}T00:00:00`);
+  if (Number.isNaN(dt.getTime())) return true;
+  const dayLabel = DAYS_OF_WEEK[(dt.getDay() + 6) % 7];
+  return openDays.includes(dayLabel);
+}
+
 function isSlotPast(dateIso, slot, now) {
   const todayIso = toIsoDate(now);
   if (dateIso < todayIso) return true;
@@ -173,7 +182,10 @@ export function AmenitiesSection({ onSelectCommunity }) {
   const now = useCurrentTime();
   const todayIso = toIsoDate(now);
   const defaultStartDate = todayIso;
-  const defaultEndDate = useMemo(() => toIsoDate(addDays(now, 30)), [todayIso]);
+  const defaultEndDate = useMemo(
+    () => toIsoDate(addDays(new Date(`${todayIso}T00:00:00`), 30)),
+    [todayIso]
+  );
   const mobileDateOptions = useMemo(
     () =>
       [0, 1, 2].map((offset) => {
@@ -246,6 +258,9 @@ export function AmenitiesSection({ onSelectCommunity }) {
   const selectedSlotIsPast = selectedAmenity
     ? isSlotPast(selectedDateObj.iso, selectedSlot, now)
     : false;
+  const selectedDateIsOpen = selectedAmenity
+    ? isDateOpenForAmenity(selectedDateObj.iso, selectedAmenity.openDays)
+    : true;
   const selectedSlotBooked = selectedAmenity
     ? getSlotBookedCount(bookings, selectedAmenity.id, selectedDateObj.iso, selectedSlotRange)
     : 0;
@@ -254,6 +269,7 @@ export function AmenitiesSection({ onSelectCommunity }) {
     : 0;
   const isSelectedSlotBookable =
     Boolean(selectedAmenity) &&
+    selectedDateIsOpen &&
     !selectedSlotIsPast &&
     selectedSlotRemaining > 0 &&
     peopleCount <= selectedSlotRemaining;
@@ -378,6 +394,9 @@ export function AmenitiesSection({ onSelectCommunity }) {
 
     if (editingId) {
       setAmenities((prev) => prev.map((a) => (a.id === editingId ? { ...a, ...payload } : a)));
+      if (editingId === selectedAmenityId) {
+        setSelectedSlotIdx((prevIdx) => (prevIdx >= payload.slots.length ? 0 : prevIdx));
+      }
     } else {
       setAmenities((prev) => [...prev, payload]);
       if (!selectedAmenityId) setSelectedAmenityId(payload.id);
@@ -390,10 +409,16 @@ export function AmenitiesSection({ onSelectCommunity }) {
 
   const handleDeleteAmenity = (id) => {
     setAmenities((prev) => prev.filter((a) => a.id !== id));
+    setBookings((prev) => prev.filter((b) => b.amenityId !== id));
+    if (amenityFilter === id) {
+      setAmenityFilter("all");
+    }
     if (selectedAmenityId === id) {
+      clearTimers();
       setSelectedAmenityId(null);
       setMobileView("list");
       setPaymentStage("idle");
+      setUpiPin("");
     }
   };
 
@@ -402,6 +427,11 @@ export function AmenitiesSection({ onSelectCommunity }) {
     if (!target) return false;
     const slot = target.slots[selectedSlotIdx] || target.slots[0];
     const slot24 = getSlotRange(slot);
+
+    if (!isDateOpenForAmenity(selectedDateObj.iso, target.openDays)) {
+      setBookingError("This amenity is closed on the selected day.");
+      return false;
+    }
 
     if (isSlotPast(selectedDateObj.iso, slot, new Date())) {
       setBookingError("This slot time has already passed.");
@@ -441,19 +471,13 @@ export function AmenitiesSection({ onSelectCommunity }) {
       status: target.needsApproval ? "Pending" : "Confirmed",
     };
 
-    let created = false;
     setBookings((prev) => {
       const latestBooked = getSlotBookedCount(prev, target.id, selectedDateObj.iso, slot24);
       if (latestBooked + peopleCount > capacity) {
         return prev;
       }
-      created = true;
       return [newBooking, ...prev];
     });
-    if (!created && currentBooked + peopleCount > capacity) {
-      setBookingError("This slot is already fully booked.");
-      return false;
-    }
     setPage(1);
     setBookingNote("");
     setPeopleCount(1);
@@ -525,22 +549,26 @@ export function AmenitiesSection({ onSelectCommunity }) {
       } else {
         // Convenience: auto-fill demo PIN and proceed
         setUpiPin("1234");
-        setTimeout(() => startPaymentSequence(), 220);
+        const t = setTimeout(() => startPaymentSequence(), 220);
+        timersRef.current.push(t);
       }
       return;
     }
-    setUpiPin((prev) => {
-      if (prev.length >= 4) return prev;
-      const next = prev + key;
-      if (next.length === 4) {
-        setTimeout(() => startPaymentSequence(), 260);
-      }
-      return next;
-    });
+    if (upiPin.length >= 4) return;
+    const next = upiPin + key;
+    setUpiPin(next);
+    if (next.length === 4) {
+      const t = setTimeout(() => startPaymentSequence(), 260);
+      timersRef.current.push(t);
+    }
   };
 
   const handleBookClick = () => {
     if (!selectedAmenity) return;
+    if (!selectedDateIsOpen) {
+      setBookingError("This amenity is closed on the selected day.");
+      return;
+    }
     if (selectedSlotIsPast) {
       setBookingError("This slot time has already passed.");
       return;
@@ -1487,8 +1515,7 @@ export function AmenitiesSection({ onSelectCommunity }) {
                                 {b.paymentStatus === "due" ||
                                 b.paymentStatus === "refunded" ? (
                                   <span className="text-[#f59e0b]">
-                                    ₹{b.amount} due · pay within 0 minutes or the
-                                    slot is released
+                                    ₹{b.amount} due · pay to confirm your slot
                                   </span>
                                 ) : (
                                   <span className="text-[#34d399]">Paid</span>
@@ -1540,7 +1567,9 @@ export function AmenitiesSection({ onSelectCommunity }) {
                     <button
                       type="button"
                       onClick={() => {
+                        clearTimers();
                         setPaymentStage("idle");
+                        setUpiPin("");
                         setMobileView("list");
                       }}
                       aria-label="Back to amenities"
@@ -1630,7 +1659,7 @@ export function AmenitiesSection({ onSelectCommunity }) {
                             0,
                             (Number(selectedAmenity.peoplePerSlot) || 1) - booked
                           );
-                          const disabled = past || left <= 0;
+                          const disabled = !selectedDateIsOpen || past || left <= 0;
                           return (
                             <button
                               key={idx}
@@ -1650,14 +1679,20 @@ export function AmenitiesSection({ onSelectCommunity }) {
                               </div>
                               <div
                                 className={`mt-0.5 text-[8.5px] ${
-                                  past
+                                  !selectedDateIsOpen || past
                                     ? "text-white/40"
                                     : left <= 0
                                     ? "text-rose-300/80"
                                     : "text-white/65"
                                 }`}
                               >
-                                {past ? "Passed" : left <= 0 ? "Full" : `${left} left`}
+                                {!selectedDateIsOpen
+                                  ? "Closed"
+                                  : past
+                                  ? "Passed"
+                                  : left <= 0
+                                  ? "Full"
+                                  : `${left} left`}
                               </div>
                             </button>
                           );
@@ -1752,7 +1787,9 @@ export function AmenitiesSection({ onSelectCommunity }) {
                       onClick={handleBookClick}
                       className="mt-3 w-full rounded-xl bg-[#6ee2c5] py-2.5 text-[11.5px] font-semibold text-[#06241d] shadow-sm transition hover:bg-[#5cd8b9] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/45"
                     >
-                      {selectedSlotIsPast
+                      {!selectedDateIsOpen
+                        ? "Closed on this day"
+                        : selectedSlotIsPast
                         ? "Slot passed"
                         : selectedSlotRemaining <= 0
                         ? "Slot full"
@@ -1774,7 +1811,11 @@ export function AmenitiesSection({ onSelectCommunity }) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  onClick={() => setPaymentStage("idle")}
+                  onClick={() => {
+                    clearTimers();
+                    setPaymentStage("idle");
+                    setUpiPin("");
+                  }}
                   className="absolute inset-0 z-30 flex flex-col justify-end bg-black/60 backdrop-blur-[1px]"
                 >
                   <motion.div
@@ -1796,7 +1837,11 @@ export function AmenitiesSection({ onSelectCommunity }) {
                         </span>
                         <button
                           type="button"
-                          onClick={() => setPaymentStage("idle")}
+                          onClick={() => {
+                            clearTimers();
+                            setPaymentStage("idle");
+                            setUpiPin("");
+                          }}
                           aria-label="Close payment sheet"
                           className="rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                         >
@@ -1898,7 +1943,11 @@ export function AmenitiesSection({ onSelectCommunity }) {
                       </span>
                       <button
                         type="button"
-                        onClick={() => setPaymentStage("gpay-sheet")}
+                        onClick={() => {
+                          clearTimers();
+                          setPaymentStage("gpay-sheet");
+                          setUpiPin("");
+                        }}
                         aria-label="Cancel PIN"
                         className="rounded p-0.5 text-slate-400 hover:text-slate-700"
                       >

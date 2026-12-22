@@ -28,13 +28,18 @@ export function useGateDrive({
     residentHomeRef,
     onScrollStateChange,
     selectedRole = "resident",
+    introDone = true,
+    navUnlockTrigger = 0,
 }) {
     const onChangeRef = useRef(onScrollStateChange);
     onChangeRef.current = onScrollStateChange;
     const roleRef = useRef(selectedRole);
     roleRef.current = selectedRole;
+    const introDoneRef = useRef(introDone);
+    introDoneRef.current = introDone;
     const restartRef = useRef(null);
 
+    const getTotalStages = (role) => (role === "resident" ? 3 : 4);
     const [atGate, setAtGate] = useState(false);
     const [atComputer, setAtComputer] = useState(false);
     const [logAdded, setLogAdded] = useState(false);
@@ -50,6 +55,38 @@ export function useGateDrive({
     });
     const [residentNotified, setResidentNotified] = useState(false);
     const [homeScrollReady, setHomeScrollReady] = useState(false);
+    const [heroStage, setHeroStage] = useState(0);
+    const [heroComplete, setHeroComplete] = useState(false);
+    const [scrollProgress, setScrollProgress] = useState(0);
+    const [scrolledPastHero, setScrolledPastHero] = useState(false);
+
+    // Keep page scroll locked while in Hero until all animations for the selected role complete.
+    // Runs only after introDone so it never fights LandingPage's own scroll lock.
+    useEffect(() => {
+        if (!introDone || heroComplete || scrolledPastHero) return;
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduce) return;
+
+        const prevHtmlOverflow = document.documentElement.style.overflow;
+        const prevBodyOverflow = document.body.style.overflow;
+        const prevBodyOverscroll = document.body.style.overscrollBehavior;
+        document.documentElement.style.overflow = "hidden";
+        document.body.style.overflow = "hidden";
+        document.body.style.overscrollBehavior = "none";
+
+        return () => {
+            document.documentElement.style.overflow = prevHtmlOverflow;
+            document.body.style.overflow = prevBodyOverflow;
+            document.body.style.overscrollBehavior = prevBodyOverscroll;
+        };
+    }, [introDone, heroComplete, scrolledPastHero]);
+
+    // Allow explicit top-navbar jumps (e.g. clicking "Community") to temporarily release Hero scroll lock
+    useEffect(() => {
+        if (navUnlockTrigger > 0) {
+            setScrolledPastHero(true);
+        }
+    }, [navUnlockTrigger]);
 
     useEffect(() => {
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -670,7 +707,16 @@ export function useGateDrive({
         syncSceneSize();
         renderCanvas();
         window.addEventListener("resize", syncAll);
+        const rootResizeObserver =
+            typeof ResizeObserver !== "undefined" && rootRef.current
+                ? new ResizeObserver(() => syncAll())
+                : null;
+        if (rootResizeObserver && rootRef.current) {
+            rootResizeObserver.observe(rootRef.current);
+        }
         let observer;
+        let handleHeroKeyDown = null;
+        let mobileRafId = 0;
         let leavingHeroUntil = 0;
         let leavingHeroTimer = null;
         let wasScrolledPastHero = window.scrollY > 8;
@@ -689,15 +735,14 @@ export function useGateDrive({
             if (window.scrollY > 8) {
                 clearLeavingHero();
                 wasScrolledPastHero = true;
+                setScrolledPastHero(true);
                 if (observer.isEnabled) observer.disable();
             } else if (performance.now() >= leavingHeroUntil) {
                 clearLeavingHero();
+                setScrolledPastHero(false);
                 if (wasScrolledPastHero) {
                     wasScrolledPastHero = false;
                     scrollUpCooldownUntil = performance.now() + 650;
-                    if (window.scrollY > 0) {
-                        window.scrollTo({ top: 0, behavior: "auto" });
-                    }
                 }
                 if (!observer.isEnabled) observer.enable();
             }
@@ -729,7 +774,11 @@ export function useGateDrive({
             });
 
             gsap.set(sceneRef.current, { transformOrigin: "0 0", ...getCarFocusTransform(carState) });
-            if (reduce) return;
+            if (reduce) {
+                setHeroComplete(true);
+                setScrollProgress(1);
+                return;
+            }
 
             gsap.set(previewRef.current, { opacity: 0, y: 20, scale: 0.94 });
             gsap.set(logCardRef.current, { opacity: 0, x: -24, scale: 0.96 });
@@ -746,6 +795,25 @@ export function useGateDrive({
             let lastPhase = "idle";
             let lastLogAdded = false;
             let lastMobileStep = "home";
+            let lastReportedProgress = 0;
+            let isHeroDone = false;
+
+            const reportProgress = (s, tlProgress) => {
+                const total = getTotalStages(roleRef.current);
+                const raw = s <= 0 ? 0 : Math.min(1, Math.max(0, (s - 1 + tlProgress) / total));
+                if (Math.abs(raw - lastReportedProgress) > 0.008 || raw === 0 || raw === 1) {
+                    lastReportedProgress = raw;
+                    setScrollProgress(raw);
+                }
+            };
+
+            const markHeroComplete = (complete) => {
+                if (complete !== isHeroDone) {
+                    isHeroDone = complete;
+                    setHeroComplete(complete);
+                    if (complete) reportProgress(getTotalStages(roleRef.current), 1);
+                }
+            };
 
             const armHomeScrollGate = (delayMs = 2000) => {
                 if (homeScrollTimer) clearTimeout(homeScrollTimer);
@@ -790,7 +858,13 @@ export function useGateDrive({
                             (step === "visitor-face-scan" || step === "visitor-plate-scan");
                         lastMobileStep = step;
                         setMobileState({ active: t > 0.01, step, scanProgress });
-                        if (enteredCam) requestAnimationFrame(renderMobileCanvas);
+                        if (enteredCam) {
+                            if (mobileRafId) cancelAnimationFrame(mobileRafId);
+                            mobileRafId = requestAnimationFrame(() => {
+                                mobileRafId = 0;
+                                renderMobileCanvas();
+                            });
+                        }
                     }
                     return;
                 }
@@ -834,7 +908,13 @@ export function useGateDrive({
                     const enteredScanner = step !== lastMobileStep && step === "scan";
                     lastMobileStep = step;
                     setMobileState({ active: t > 0.01, step, scanProgress });
-                    if (enteredScanner) requestAnimationFrame(renderMobileCanvas);
+                    if (enteredScanner) {
+                        if (mobileRafId) cancelAnimationFrame(mobileRafId);
+                        mobileRafId = requestAnimationFrame(() => {
+                            mobileRafId = 0;
+                            renderMobileCanvas();
+                        });
+                    }
                 }
             };
 
@@ -855,6 +935,7 @@ export function useGateDrive({
                     Object.assign(carState, getDriveState(drive.u));
                     gsap.set(sceneRef.current, getCarFocusTransform(carState));
                     renderCanvas();
+                    reportProgress(1, drive.u);
                     const reached = drive.u >= 0.999;
                     if (reached !== carReachedGate) {
                         carReachedGate = reached;
@@ -864,6 +945,10 @@ export function useGateDrive({
                 onComplete: () => {
                     carReachedGate = true;
                     setAtGate(true);
+                    reportProgress(1, 1);
+                },
+                onReverseComplete: () => {
+                    reportProgress(0, 0);
                 },
             });
             driveTl.to(drive, { u: 1, duration: 4.6, ease: "none" });
@@ -875,8 +960,14 @@ export function useGateDrive({
             const computerLogAnim = { t: 0 };
             const zoomTl = gsap.timeline({
                 paused: true,
+                onUpdate: () => {
+                    reportProgress(2, zoomTl.progress());
+                },
                 onComplete: () => {
-                    if (stage === 2) setAtComputer(true);
+                    if (stage === 2) {
+                        setAtComputer(true);
+                        reportProgress(2, 1);
+                    }
                 },
                 onReverseComplete: () => {
                     previewAnim.t = 0;
@@ -1007,7 +1098,16 @@ export function useGateDrive({
             const carEnter = { p: 0 };
             const guardScanTl = gsap.timeline({
                 paused: true,
+                onUpdate: () => {
+                    if (roleRef.current === "resident") reportProgress(3, guardScanTl.progress());
+                },
+                onComplete: () => {
+                    if (roleRef.current === "resident" && stage === 3) {
+                        markHeroComplete(true);
+                    }
+                },
                 onReverseComplete: () => {
+                    markHeroComplete(false);
                     mobileAnim.t = 0;
                     carEnter.p = 0;
                     lastMobileStep = "home";
@@ -1179,7 +1279,11 @@ export function useGateDrive({
 
             const visitorEntryTl = gsap.timeline({
                 paused: true,
+                onUpdate: () => {
+                    if (roleRef.current === "visitor") reportProgress(3, visitorEntryTl.progress());
+                },
                 onReverseComplete: () => {
+                    markHeroComplete(false);
                     visitorPath.t = 0;
                     mobileAnim.t = 0;
                     lastMobileStep = "home";
@@ -1400,7 +1504,16 @@ export function useGateDrive({
 
             const visitorApprovedTl = gsap.timeline({
                 paused: true,
+                onUpdate: () => {
+                    if (roleRef.current === "visitor") reportProgress(4, visitorApprovedTl.progress());
+                },
+                onComplete: () => {
+                    if (roleRef.current === "visitor" && stage === 4) {
+                        markHeroComplete(true);
+                    }
+                },
                 onReverseComplete: () => {
+                    markHeroComplete(false);
                     visitorReturnPath.t = 0;
                     carEnter.p = 0;
                     Object.assign(carState, getDriveState(1), {
@@ -1640,7 +1753,11 @@ export function useGateDrive({
 
             const serviceEntryTl = gsap.timeline({
                 paused: true,
+                onUpdate: () => {
+                    if (roleRef.current === "service-partner") reportProgress(3, serviceEntryTl.progress());
+                },
                 onReverseComplete: () => {
+                    markHeroComplete(false);
                     servicePath.t = 0;
                     mobileAnim.t = 0;
                     lastMobileStep = "home";
@@ -1852,7 +1969,16 @@ export function useGateDrive({
 
             const serviceHandoverTl = gsap.timeline({
                 paused: true,
+                onUpdate: () => {
+                    if (roleRef.current === "service-partner") reportProgress(4, serviceHandoverTl.progress());
+                },
+                onComplete: () => {
+                    if (roleRef.current === "service-partner" && stage === 4) {
+                        markHeroComplete(true);
+                    }
+                },
                 onReverseComplete: () => {
+                    markHeroComplete(false);
                     returnPath.t = 0;
                     bikeExit.p = 0;
                     Object.assign(carState, getDriveState(1), {
@@ -2045,20 +2171,24 @@ export function useGateDrive({
                 );
 
             const handleScrollDown = () => {
+                if (!introDoneRef.current) return;
                 if (stage === 0) {
                     stage = 1;
                     activeStage = 1;
+                    setHeroStage(1);
                     onChangeRef.current?.(true);
                     applyDriveSpeed();
                     driveTl.play();
                 } else if (stage === 1 && carReachedGate && !zoomTl.isActive()) {
                     stage = 2;
                     activeStage = 2;
+                    setHeroStage(2);
                     setAtGate(false);
                     zoomTl.timeScale(1).invalidate().play();
                 } else if (stage === 2 && !zoomTl.isActive() && !guardScanTl.isActive() && !serviceEntryTl.isActive() && !visitorEntryTl.isActive()) {
                     stage = 3;
                     activeStage = 2;
+                    setHeroStage(3);
                     setAtComputer(false);
                     if (roleRef.current === "service-partner") {
                         serviceEntryTl.timeScale(1).play(0);
@@ -2078,6 +2208,7 @@ export function useGateDrive({
                 ) {
                     stage = 4;
                     activeStage = roleRef.current === "visitor" ? 2 : 1;
+                    setHeroStage(4);
                     clearHomeScrollGate();
                     setResidentNotified(false);
                     if (roleRef.current === "visitor") {
@@ -2092,7 +2223,8 @@ export function useGateDrive({
                     (roleRef.current === "service-partner" && stage === 4 && !serviceHandoverTl.isActive() && serviceHandoverTl.progress() >= 1) ||
                     (roleRef.current === "visitor" && stage === 4 && !visitorApprovedTl.isActive() && visitorApprovedTl.progress() >= 1)
                 ) {
-                    leavingHeroUntil = performance.now() + 1200;
+                    markHeroComplete(true);
+                    leavingHeroUntil = performance.now() + 1400;
                     if (leavingHeroTimer) clearTimeout(leavingHeroTimer);
                     leavingHeroTimer = setTimeout(() => {
                         leavingHeroTimer = null;
@@ -2100,11 +2232,11 @@ export function useGateDrive({
                             leavingHeroUntil = 0;
                             observer.enable();
                         }
-                    }, 1250);
+                    }, 1450);
                     observer?.disable();
                     const communityEl = document.getElementById("community");
                     if (communityEl) {
-                        communityEl.scrollIntoView({ behavior: "smooth" });
+                        communityEl.scrollIntoView({ behavior: "smooth", block: "start" });
                     } else {
                         window.scrollTo({ top: rootRef.current?.offsetHeight || window.innerHeight, behavior: "smooth" });
                     }
@@ -2112,10 +2244,13 @@ export function useGateDrive({
             };
 
             const handleScrollUp = () => {
+                if (!introDoneRef.current) return;
                 if (performance.now() < scrollUpCooldownUntil) return;
                 if (stage === 4) {
                     stage = 3;
                     activeStage = 2;
+                    setHeroStage(3);
+                    markHeroComplete(false);
                     scrollUpCooldownUntil = performance.now() + 500;
                     if (roleRef.current === "visitor") {
                         visitorApprovedTl.timeScale(1.8).reverse();
@@ -2126,6 +2261,8 @@ export function useGateDrive({
                     if (serviceHandoverTl.isActive() || visitorApprovedTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 2;
                     activeStage = 2;
+                    setHeroStage(2);
+                    markHeroComplete(false);
                     scrollUpCooldownUntil = performance.now() + 500;
                     if (roleRef.current === "service-partner") {
                         serviceEntryTl.timeScale(1.8).reverse();
@@ -2138,6 +2275,7 @@ export function useGateDrive({
                     if (guardScanTl.isActive() || serviceEntryTl.isActive() || visitorEntryTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 1;
                     activeStage = 1;
+                    setHeroStage(1);
                     setAtComputer(false);
                     scrollUpCooldownUntil = performance.now() + 500;
                     zoomTl.timeScale(1.8).reverse();
@@ -2146,6 +2284,7 @@ export function useGateDrive({
                     if (zoomTl.isActive() || guardScanTl.isActive() || serviceEntryTl.isActive() || visitorEntryTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
                     stage = 0;
                     activeStage = 0;
+                    setHeroStage(0);
                     carReachedGate = false;
                     setAtGate(false);
                     onChangeRef.current?.(false);
@@ -2154,6 +2293,26 @@ export function useGateDrive({
                 }
             };
 
+            handleHeroKeyDown = (e) => {
+                if (!introDoneRef.current) return;
+                if (window.scrollY > 8) return;
+                const tag = e.target?.tagName?.toLowerCase();
+                if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) {
+                    if (tag === "input" && e.target?.type === "radio") {
+                        if (e.key === "ArrowLeft" || e.key === "ArrowRight") return;
+                    } else {
+                        return;
+                    }
+                }
+                if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === " " || e.key === "End") {
+                    e.preventDefault();
+                    handleScrollDown();
+                } else if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "Home") {
+                    e.preventDefault();
+                    handleScrollUp();
+                }
+            };
+            window.addEventListener("keydown", handleHeroKeyDown, { passive: false });
             observer = Observer.create({
                 target: window,
                 type: "wheel,touch",
@@ -2181,6 +2340,10 @@ export function useGateDrive({
             restartRef.current = (nextRole) => {
                 clearLeavingHero();
                 wasScrolledPastHero = false;
+                setScrolledPastHero(false);
+                markHeroComplete(false);
+                reportProgress(0, 0);
+                if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "auto" });
                 observer?.enable();
                 if (typeof nextRole === "string") {
                     roleRef.current = nextRole;
@@ -2272,6 +2435,7 @@ export function useGateDrive({
 
                 stage = 1;
                 activeStage = 1;
+                setHeroStage(1);
                 onChangeRef.current?.(true);
                 applyDriveSpeed();
                 driveTl.play(0);
@@ -2280,10 +2444,16 @@ export function useGateDrive({
 
         return () => {
             restartRef.current = null;
+            if (mobileRafId) {
+                cancelAnimationFrame(mobileRafId);
+                mobileRafId = 0;
+            }
             clearLeavingHero();
             clearHomeScrollGate();
             window.removeEventListener("resize", syncAll);
             window.removeEventListener("scroll", handleWindowScroll);
+            rootResizeObserver?.disconnect();
+            if (handleHeroKeyDown) window.removeEventListener("keydown", handleHeroKeyDown);
             observer?.kill();
             gCtx.revert();
         };
@@ -2297,6 +2467,10 @@ export function useGateDrive({
         mobileState,
         residentNotified,
         homeScrollReady,
+        heroStage,
+        totalStages: getTotalStages(selectedRole),
+        heroComplete,
+        scrollProgress,
         restartFromStart: (nextRole) => restartRef.current?.(nextRole),
     };
 }
