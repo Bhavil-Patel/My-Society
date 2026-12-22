@@ -6,6 +6,7 @@ import WhatsAppFloat from './Component/Common/WhatsAppFloat';
 import LandingPage from './Component/Intro/LandingPage';
 import Hero from './Component/Hero/Hero';
 import Community from './Component/Community';
+import Customization from './Component/Customization';
 
 function App() {
   const [heroScrolled, setHeroScrolled] = useState(false);
@@ -68,7 +69,7 @@ function App() {
   }, []);
 
   const handleNavigate = (id, href) => {
-    if (id === 'community') {
+    if (id === 'community' || id === 'customization') {
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       document.body.style.overscrollBehavior = '';
@@ -97,6 +98,7 @@ function App() {
           restartTrigger={restartTrigger}
         />
         <Community />
+        <Customization />
       </main>
       <WhatsAppFloat />
       <Strip />

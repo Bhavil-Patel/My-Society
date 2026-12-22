@@ -1,6 +1,3 @@
-
-import React from "react";
-
 const WhatsAppIcon = ({ size = 24, color = "#FFFFFF", ...props }) => {
     return (
         <svg
