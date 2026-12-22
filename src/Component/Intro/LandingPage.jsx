@@ -34,6 +34,46 @@ export default function LandingPage({
     return () => { clearTimeout(a); clearTimeout(b); };
   }, [wipeAt, wipeOffsetY]);
 
+  // Prevent scrolling (and Hero scroll-observer triggers) until the intro finishes
+  const isLocked = phase !== "done";
+  useEffect(() => {
+    if (!isLocked) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    document.body.style.overscrollBehavior = "none";
+
+    const blockScroll = (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const scrollKeys = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
+    const blockScrollKeys = (e) => {
+      if (scrollKeys.has(e.key)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    };
+
+    window.addEventListener("wheel", blockScroll, { passive: false, capture: true });
+    window.addEventListener("touchmove", blockScroll, { passive: false, capture: true });
+    window.addEventListener("keydown", blockScrollKeys, { passive: false, capture: true });
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+      window.removeEventListener("wheel", blockScroll, { capture: true });
+      window.removeEventListener("touchmove", blockScroll, { capture: true });
+      window.removeEventListener("keydown", blockScrollKeys, { capture: true });
+    };
+  }, [isLocked]);
+
   useEffect(() => {
     const cv = canvasRef.current;
     if (!cv) return;
