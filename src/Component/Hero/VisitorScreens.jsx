@@ -91,7 +91,7 @@ export function VisitorScreens({ step, progress = 0 }) {
 
         {/* Approval message */}
         <p className="mt-3.5 text-[11px] font-semibold leading-snug text-[#047857]">
-          Approved by Bhavil Sagpariya. Let them in.
+          Approved by Aarav Patel. Let them in.
         </p>
 
         {/* Actions */}

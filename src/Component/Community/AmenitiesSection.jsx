@@ -299,7 +299,7 @@ export function AmenitiesSection({ onSelectCommunity }) {
       amenityId: demoAmenity.id,
       amenityName: demoAmenity.name,
       flat: "A-101",
-      resident: "Bhavil Sagpariya",
+      resident: "Aarav Patel",
       people: 1,
       shortDate: tomorrowObj.label,
       dateLabel: formatBookingDate(tomorrowObj.iso),
@@ -1338,7 +1338,7 @@ export function AmenitiesSection({ onSelectCommunity }) {
                                   HDFC Bank •••• 4821
                                 </div>
                                 <div className="text-[8.5px] text-slate-500">
-                                  Savings account · bhavil@okicici
+                                  Savings account · aarav@okicici
                                 </div>
                               </div>
                             </div>

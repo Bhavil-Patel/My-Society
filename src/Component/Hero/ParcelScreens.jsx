@@ -47,9 +47,9 @@ export function AppHome({ highlight }) {
     ["Scan vehicle", ScanLine], ["Parcels", Package], ["Parking", Car],
   ];
   const inside = [
-    ["Vishwa • B-102", formatTime12(new Date(now.getTime() - 12 * 60 * 1000))],
+    ["Riya Shah • B-102", formatTime12(new Date(now.getTime() - 12 * 60 * 1000))],
     ["Nakul Trivedi • A-101", `${formatTime12(new Date(now.getTime() - 78 * 60 * 1000))} • Slot 128`],
-    ["Kashish • B-102", formatTime12(new Date(now.getTime() - 195 * 60 * 1000))],
+    ["Neha Verma • B-102", formatTime12(new Date(now.getTime() - 195 * 60 * 1000))],
   ];
 
   return (

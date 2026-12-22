@@ -1483,7 +1483,7 @@ export function useGateDrive({
                     VISITOR_END + 16.3
                 );
 
-            // Stage 4 (visitor): Return to gate, show "Approved by Bhavil Sagpariya. Let them in." on guard mobile,
+            // Stage 4 (visitor): Return to gate, show "Approved by Aarav Patel. Let them in." on guard mobile,
             // visitor walks back to car, barricade opens, visitor gets in car and drives to the basement
             const visitorReturnPath = { t: 0 };
             const visitorReturnWaypoints = [...visitorWaypoints].reverse();
