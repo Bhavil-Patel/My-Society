@@ -35,24 +35,24 @@ const STORY_STEPS = [
 
 function BaseAppSkeleton() {
   return (
-    <div className="space-y-2.5">
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="flex h-12 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.05] px-2.5">
-          <div className="h-5 w-5 shrink-0 rounded-lg bg-white/10" />
+    <div className="space-y-2 sm:space-y-2.5">
+      <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+        <div className="flex h-10 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.05] px-2 sm:h-12 sm:px-2.5">
+          <div className="h-4 w-4 shrink-0 rounded-lg bg-white/10 sm:h-5 sm:w-5" />
           <div className="h-2 w-full rounded-full bg-white/10" />
         </div>
-        <div className="flex h-12 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.05] px-2.5">
-          <div className="h-5 w-5 shrink-0 rounded-lg bg-white/10" />
+        <div className="flex h-10 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.05] px-2 sm:h-12 sm:px-2.5">
+          <div className="h-4 w-4 shrink-0 rounded-lg bg-white/10 sm:h-5 sm:w-5" />
           <div className="h-2 w-full rounded-full bg-white/10" />
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="flex h-12 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.05] px-2.5">
-          <div className="h-5 w-5 shrink-0 rounded-lg bg-white/10" />
+      <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+        <div className="flex h-10 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.05] px-2 sm:h-12 sm:px-2.5">
+          <div className="h-4 w-4 shrink-0 rounded-lg bg-white/10 sm:h-5 sm:w-5" />
           <div className="h-2 w-4/5 rounded-full bg-white/10" />
         </div>
-        <div className="flex h-12 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.05] px-2.5">
-          <div className="h-5 w-5 shrink-0 rounded-lg bg-white/10" />
+        <div className="flex h-10 items-center gap-2 rounded-xl border border-white/[0.06] bg-white/[0.05] px-2 sm:h-12 sm:px-2.5">
+          <div className="h-4 w-4 shrink-0 rounded-lg bg-white/10 sm:h-5 sm:w-5" />
           <div className="h-2 w-4/5 rounded-full bg-white/10" />
         </div>
       </div>
@@ -64,15 +64,15 @@ function PhoneFrame({ title, badge, highlight, children, footer }) {
   return (
     <div className="flex w-full max-w-[300px] flex-col items-center">
       {/* Label above phone */}
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2 sm:mb-3">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold sm:text-xs ${
             highlight
               ? "border-[#8ff3e4]/50 bg-[#0fa3a8]/20 text-[#8ff3e4]"
               : "border-white/12 bg-white/[0.04] text-white/60"
           }`}
         >
-          <Building2 className="h-3.5 w-3.5" />
+          <Building2 className="h-3.5 w-3.5 shrink-0" />
           {title}
         </span>
         {badge}
@@ -89,14 +89,14 @@ function PhoneFrame({ title, badge, highlight, children, footer }) {
             : "0 18px 40px -16px rgba(0, 0, 0, 0.55)",
         }}
         transition={{ duration: 0.4 }}
-        className="relative w-full rounded-[34px] border-2 bg-[#041d20] p-2.5"
+        className="relative w-full rounded-[28px] border-2 bg-[#041d20] p-2 sm:rounded-[34px] sm:p-2.5"
       >
         {/* Inner screen */}
-        <div className="relative overflow-hidden rounded-[26px] border border-white/[0.06] bg-gradient-to-b from-[#06292d] to-[#021618] px-4 pt-3 pb-5">
+        <div className="relative overflow-hidden rounded-[22px] border border-white/[0.06] bg-gradient-to-b from-[#06292d] to-[#021618] px-3 pt-2.5 pb-4 sm:rounded-[26px] sm:px-4 sm:pt-3 sm:pb-5">
           {/* Notch / status bar */}
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-3.5 flex items-center justify-between sm:mb-4">
             <span className="text-[10px] font-semibold text-white/40">9:41</span>
-            <div className="h-1.5 w-14 rounded-full bg-white/15" />
+            <div className="h-1.5 w-12 rounded-full bg-white/15 sm:w-14" />
             <div className="flex gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-white/25" />
               <span className="h-1.5 w-1.5 rounded-full bg-white/25" />
@@ -104,15 +104,15 @@ function PhoneFrame({ title, badge, highlight, children, footer }) {
           </div>
 
           {/* App header */}
-          <div className="mb-4 flex items-center justify-between">
-            <div>
+          <div className="mb-3.5 flex items-center justify-between gap-2 sm:mb-4">
+            <div className="min-w-0">
               <p className="text-[10px] font-semibold tracking-wider text-white/40 uppercase">
                 My Society App
               </p>
-              <p className="text-sm font-extrabold text-white">{title}</p>
+              <p className="truncate text-sm font-extrabold text-white">{title}</p>
             </div>
             <div
-              className={`flex h-8 w-8 items-center justify-center rounded-xl border ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
                 highlight
                   ? "border-[#8ff3e4]/35 bg-[#0fa3a8]/20 text-[#8ff3e4]"
                   : "border-white/10 bg-white/[0.05] text-white/45"
@@ -123,12 +123,12 @@ function PhoneFrame({ title, badge, highlight, children, footer }) {
           </div>
 
           {/* Screen body */}
-          <div className="min-h-[212px]">{children}</div>
+          <div className="min-h-[190px] sm:min-h-[212px]">{children}</div>
         </div>
       </motion.div>
 
       {/* Caption under phone */}
-      <div className="mt-3 min-h-[24px] text-center">{footer}</div>
+      <div className="mt-2.5 min-h-[20px] px-2 text-center sm:mt-3 sm:min-h-[24px]">{footer}</div>
     </div>
   );
 }
@@ -164,7 +164,7 @@ export default function Customization() {
     <section
       id="customization"
       ref={sectionRef}
-      className="relative scroll-mt-0 overflow-x-clip bg-[#021516] px-4 pt-20 pb-24 text-white sm:px-6 sm:pt-24 sm:pb-28 lg:px-10 lg:pt-28 lg:pb-32"
+      className="relative scroll-mt-0 overflow-x-clip bg-[#021516] px-4 pt-16 pb-20 text-white sm:px-6 sm:pt-24 sm:pb-28 lg:px-10 lg:pt-28 lg:pb-32"
     >
       {/* Top divider */}
       <div
@@ -196,18 +196,18 @@ export default function Customization() {
             Customization
           </div>
 
-          <h2 className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
+          <h2 className="mt-4 text-[1.75rem] leading-[1.12] font-extrabold tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
             Your rules. <span className="text-[#8ff3e4]">Only in your app.</span>
           </h2>
 
-          <p className="mt-3 text-sm leading-relaxed text-white/75 sm:text-base">
+          <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base">
             Need a new feature for your society’s own rules? We build and add it
             on demand — exclusively for your society.
           </p>
         </motion.div>
 
         {/* Simple 3-Step Switcher */}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-1.5 sm:mt-8 sm:gap-3">
           {STORY_STEPS.map((s) => {
             const active = step === s.id;
             return (
@@ -215,7 +215,7 @@ export default function Customization() {
                 key={s.id}
                 type="button"
                 onClick={() => handleSelectStep(s.id)}
-                className={`relative cursor-pointer rounded-full border px-4 py-2 text-xs font-bold transition-all duration-300 sm:text-sm ${
+                className={`relative min-h-[36px] cursor-pointer whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all duration-300 sm:min-h-[40px] sm:px-4 sm:py-2 sm:text-sm ${
                   active
                     ? "border-[#8ff3e4] bg-[#0fa3a8] text-white shadow-[0_8px_24px_rgba(15,163,168,0.38)]"
                     : "border-white/15 bg-[#052326]/80 text-white/70 hover:border-[#8ff3e4]/40 hover:text-white"
@@ -228,7 +228,7 @@ export default function Customization() {
         </div>
 
         {/* Live Step Caption */}
-        <div className="mx-auto mt-5 min-h-[54px] max-w-xl text-center">
+        <div className="mx-auto mt-5 flex min-h-[72px] max-w-xl flex-col items-center justify-center px-1 text-center sm:min-h-[60px]">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeStep.id}
@@ -237,10 +237,10 @@ export default function Customization() {
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.25 }}
             >
-              <p className="text-base font-bold text-white sm:text-lg">
+              <p className="text-[15px] leading-snug font-bold text-white sm:text-lg">
                 {activeStep.headline}
               </p>
-              <p className="mt-0.5 text-xs text-white/65 sm:text-sm">
+              <p className="mt-1 text-xs leading-relaxed text-white/65 sm:text-sm">
                 {activeStep.subtext}
               </p>
             </motion.div>
@@ -248,10 +248,10 @@ export default function Customization() {
         </div>
 
         {/* Side-by-Side Phone Comparison */}
-        <div className="relative mt-8 grid grid-cols-1 place-items-center gap-10 md:mt-10 md:grid-cols-2 md:gap-8">
+        <div className="relative mx-auto mt-6 grid max-w-4xl grid-cols-1 items-start justify-items-center gap-8 sm:mt-8 md:mt-10 md:grid-cols-2 md:gap-8 lg:gap-12">
           {/* Request Bubble Floating Above Left Phone (Step 1) */}
           <div className="relative flex w-full flex-col items-center">
-            <div className="mb-2 flex min-h-[52px] items-end justify-center">
+            <div className="mb-2 flex min-h-[46px] w-full items-end justify-center sm:min-h-[52px]">
               <AnimatePresence mode="wait">
                 {step === 1 && (
                   <motion.div
@@ -260,14 +260,14 @@ export default function Customization() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -10, scale: 0.92 }}
                     transition={{ type: "spring", stiffness: 320, damping: 22 }}
-                    className="flex items-center gap-2 rounded-2xl border border-[#8ff3e4]/50 bg-[#073338] px-4 py-2 text-xs font-bold text-white shadow-[0_12px_32px_rgba(15,163,168,0.35)]"
+                    className="flex max-w-full items-center gap-1.5 rounded-2xl border border-[#8ff3e4]/50 bg-[#073338] px-3 py-1.5 text-[11px] font-bold text-white shadow-[0_12px_32px_rgba(15,163,168,0.35)] sm:gap-2 sm:px-4 sm:py-2 sm:text-xs"
                   >
-                    <MessageCircle className="h-4 w-4 text-[#8ff3e4]" />
-                    <span>“We need our own rule here”</span>
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#8ff3e4] sm:h-4 sm:w-4" />
+                    <span className="truncate">“We need our own rule here”</span>
                     <motion.span
                       animate={{ y: [0, 3, 0] }}
                       transition={{ duration: 0.9, repeat: Infinity }}
-                      className="text-[#8ff3e4]"
+                      className="shrink-0 text-[#8ff3e4]"
                     >
                       <ArrowDown className="h-3.5 w-3.5" />
                     </motion.span>
@@ -281,9 +281,9 @@ export default function Customization() {
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.9 }}
                     transition={{ type: "spring", stiffness: 340, damping: 20 }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#8ff3e4]/60 bg-[#0fa3a8]/25 px-3.5 py-1.5 text-xs font-bold text-[#8ff3e4]"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#8ff3e4]/60 bg-[#0fa3a8]/25 px-3 py-1.5 text-[11px] font-bold text-[#8ff3e4] sm:px-3.5 sm:text-xs"
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                     <span>Added exclusively for you</span>
                   </motion.div>
                 )}
@@ -320,7 +320,7 @@ export default function Customization() {
               <BaseAppSkeleton />
 
               {/* Animated Custom Feature Slot */}
-              <div className="mt-3.5">
+              <div className="mt-3 sm:mt-3.5">
                 <AnimatePresence mode="wait">
                   {step === 0 && (
                     <motion.div
@@ -328,7 +328,7 @@ export default function Customization() {
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
-                      className="flex h-[84px] items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/[0.02] text-xs font-medium text-white/35"
+                      className="flex min-h-[80px] items-center justify-center rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-3 text-center text-[11px] font-medium text-white/35 sm:min-h-[84px] sm:text-xs"
                     >
                       Room for your custom feature
                     </motion.div>
@@ -345,7 +345,7 @@ export default function Customization() {
                         stiffness: 260,
                         damping: 20,
                       }}
-                      className="flex h-[84px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[#8ff3e4]/65 bg-[#0fa3a8]/12 text-center"
+                      className="flex min-h-[80px] flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[#8ff3e4]/65 bg-[#0fa3a8]/12 px-3 text-center sm:min-h-[84px]"
                     >
                       <motion.div
                         animate={{ scale: [1, 1.18, 1] }}
@@ -354,7 +354,7 @@ export default function Customization() {
                       >
                         <Plus className="h-4 w-4" strokeWidth={2.8} />
                       </motion.div>
-                      <span className="text-xs font-bold text-[#8ff3e4]">
+                      <span className="text-[11px] font-bold text-[#8ff3e4] sm:text-xs">
                         Building your new feature...
                       </span>
                     </motion.div>
@@ -371,7 +371,7 @@ export default function Customization() {
                         stiffness: 320,
                         damping: 18,
                       }}
-                      className="relative overflow-hidden rounded-2xl border border-[#8ff3e4]/70 bg-gradient-to-br from-[#0fa3a8]/40 to-[#06363a] p-3.5 shadow-[0_12px_30px_rgba(15,163,168,0.35)]"
+                      className="relative flex min-h-[80px] flex-col justify-center overflow-hidden rounded-2xl border border-[#8ff3e4]/70 bg-gradient-to-br from-[#0fa3a8]/40 to-[#06363a] p-3 shadow-[0_12px_30px_rgba(15,163,168,0.35)] sm:min-h-[84px] sm:p-3.5"
                     >
                       {/* One-time shine sweep */}
                       <motion.div
@@ -380,12 +380,12 @@ export default function Customization() {
                         transition={{ duration: 0.9, ease: "easeInOut" }}
                         className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent"
                       />
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wide text-[#8ff3e4] uppercase">
-                          <Sparkles className="h-3.5 w-3.5" />
+                          <Sparkles className="h-3.5 w-3.5 shrink-0" />
                           Custom Feature
                         </span>
-                        <CheckCircle2 className="h-4 w-4 text-[#8ff3e4]" />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#8ff3e4]" />
                       </div>
                       <p className="mt-1.5 text-xs font-semibold text-white">
                         Built for your society’s rule
@@ -402,14 +402,18 @@ export default function Customization() {
 
           {/* Right Phone: Other Societies (Always Unchanged) */}
           <div className="flex w-full flex-col items-center">
-            <div className="mb-2 flex min-h-[52px] items-end justify-center">
+            <div
+              className={`flex items-end justify-center md:mb-2 md:min-h-[52px] ${
+                step === 2 ? "mb-2 min-h-[36px]" : "mb-0 min-h-0"
+              }`}
+            >
               <AnimatePresence>
                 {step === 2 && (
                   <motion.div
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1.5 text-xs font-semibold text-white/65"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-white/65 sm:px-3.5 sm:text-xs"
                   >
                     No change here
                   </motion.div>
@@ -435,7 +439,7 @@ export default function Customization() {
               >
                 <BaseAppSkeleton />
 
-                <div className="mt-3.5 flex h-[84px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-4 text-center text-xs font-medium text-white/40">
+                <div className="mt-3 flex min-h-[80px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-3 text-center text-[11px] font-medium text-white/40 sm:mt-3.5 sm:min-h-[84px] sm:px-4 sm:text-xs">
                   {step === 2
                     ? "Your custom feature is not shown here"
                     : "Standard app stays the same"}
@@ -451,7 +455,7 @@ export default function Customization() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
           transition={{ duration: 0.5 }}
-          className="mt-12 flex flex-col items-center justify-center gap-3 text-center sm:flex-row sm:gap-5"
+          className="mt-10 flex flex-col items-center justify-center gap-3 text-center sm:mt-12 sm:flex-row sm:gap-5"
         >
           <p className="text-sm font-medium text-white/75">
             Want a custom feature for your society?
@@ -460,7 +464,7 @@ export default function Customization() {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2 rounded-full bg-[#8ff3e4] px-6 py-3 text-sm font-bold text-[#03282b] shadow-[0_8px_28px_rgba(143,243,228,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#a6f7ec] hover:shadow-[0_12px_32px_rgba(143,243,228,0.48)] active:translate-y-0 active:scale-95"
+            className="group inline-flex items-center gap-2 rounded-full bg-[#8ff3e4] px-5 py-2.5 text-sm font-bold text-[#03282b] shadow-[0_8px_28px_rgba(143,243,228,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#a6f7ec] hover:shadow-[0_12px_32px_rgba(143,243,228,0.48)] active:translate-y-0 active:scale-95 sm:px-6 sm:py-3"
           >
             <span>Tell Us Your Rule</span>
             <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
