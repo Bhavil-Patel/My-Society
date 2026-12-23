@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { Observer } from "gsap/Observer";
-import { drawCar3D } from "../3DModels/Car3D";
+import { drawCar3D, loadCar3D, projectCarPlate } from "../3DModels/Car3D";
 import { drawBike3D } from "../3DModels/Bike3D";
 import { drawCarDriver3D } from "../3DModels/CarDriver3D";
 import { drawDeliveryDriver3D } from "../3DModels/DeliveryDriver3D";
@@ -181,11 +181,32 @@ export function useGateDrive({
                 ? drawBike3D(targetCtx, { plateNumber: "MH 12 AZ 2048", ...state })
                 : drawCar3D(targetCtx, state);
 
+        const getZoomLevels = () => {
+            const { vw } = getWorldMetrics();
+            const isMobile = vw < 640;
+            const isTablet = vw >= 640 && vw < 1024;
+            return {
+                carZoom: isMobile ? 1.32 : isTablet ? 1.25 : 1.26,
+                cameraZoom: isMobile ? 1.75 : isTablet ? 1.85 : 2.15,
+                isMobile,
+                isTablet,
+            };
+        };
+
+        const getEffectiveCanvasDpr = (wCss, hCss) => {
+            const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
+            const { cameraZoom } = getZoomLevels();
+            const desiredDpr = Math.min(baseDpr * cameraZoom, 3.5);
+            const maxDim = 6144;
+            const dimCapDpr = Math.min(maxDim / wCss, maxDim / hCss);
+            return Math.max(baseDpr, Math.min(desiredDpr, dimCapDpr));
+        };
+
         const renderCanvas = () => {
             const wCss = canvas.clientWidth;
             const hCss = canvas.clientHeight;
             if (!wCss || !hCss) return;
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const dpr = getEffectiveCanvasDpr(wCss, hCss);
             const w = Math.round(wCss * dpr);
             const h = Math.round(hCss * dpr);
             if (canvas.width !== w || canvas.height !== h) {
@@ -461,24 +482,37 @@ export function useGateDrive({
             if (t >= 0.55) {
                 const lockAlpha = smooth(0.55, 0.68, t);
                 const verified = t >= 0.85;
-                const plateSpec = isBike
-                    ? { lx: 0.36, ly: 0.3725, hw: 0.065, hh: 0.0225 }
-                    : { lx: 1.17, ly: 0.207, hw: 0.105, hh: 0.024 };
-                const tl = projectVehiclePlate(plateSpec.lx, plateSpec.ly + plateSpec.hh, plateSpec.hw, carX, carY, yaw, baseScale);
-                const br = projectVehiclePlate(plateSpec.lx, plateSpec.ly - plateSpec.hh, -plateSpec.hw, carX, carY, yaw, baseScale);
-                const padX = isBike ? 14 : 18;
-                const padY = isBike ? 10 : 12;
-                const pw = Math.abs(br.sx - tl.sx) + padX * 2;
-                const ph = Math.abs(br.sy - tl.sy) + padY * 2;
-                const px = (tl.sx + br.sx) * 0.5 - pw * 0.5;
-                const py = (tl.sy + br.sy) * 0.5 - ph * 0.5;
-                pCtx.save();
-                pCtx.strokeStyle = verified
-                    ? `rgba(15, 163, 168, ${lockAlpha})`
-                    : `rgba(143, 243, 228, ${0.9 * lockAlpha})`;
-                pCtx.lineWidth = 2;
-                pCtx.strokeRect(px, py, pw, ph);
-                pCtx.restore();
+                let px, py, pw, ph;
+                if (isBike) {
+                    const plateSpec = { lx: 0.36, ly: 0.3725, hw: 0.065, hh: 0.0225 };
+                    const tl = projectVehiclePlate(plateSpec.lx, plateSpec.ly + plateSpec.hh, plateSpec.hw, carX, carY, yaw, baseScale);
+                    const br = projectVehiclePlate(plateSpec.lx, plateSpec.ly - plateSpec.hh, -plateSpec.hw, carX, carY, yaw, baseScale);
+                    const padX = 14;
+                    const padY = 10;
+                    pw = Math.abs(br.sx - tl.sx) + padX * 2;
+                    ph = Math.abs(br.sy - tl.sy) + padY * 2;
+                    px = (tl.sx + br.sx) * 0.5 - pw * 0.5;
+                    py = (tl.sy + br.sy) * 0.5 - ph * 0.5;
+                } else {
+                    const pr = projectCarPlate({ x: carX, y: carY, yaw, scale: baseScale, roll: 0 });
+                    if (pr) {
+                        const padX = 8;
+                        const padY = 6;
+                        px = pr.x - padX;
+                        py = pr.y - padY;
+                        pw = pr.w + padX * 2;
+                        ph = pr.h + padY * 2;
+                    }
+                }
+                if (pw !== undefined) {
+                    pCtx.save();
+                    pCtx.strokeStyle = verified
+                        ? `rgba(15, 163, 168, ${lockAlpha})`
+                        : `rgba(143, 243, 228, ${0.9 * lockAlpha})`;
+                    pCtx.lineWidth = 2;
+                    pCtx.strokeRect(px, py, pw, ph);
+                    pCtx.restore();
+                }
             }
         };
 
@@ -639,36 +673,49 @@ export function useGateDrive({
                 const alpha = smooth(reticleStart, reticleStart + 0.08, t);
                 const locked = t >= reticleLocked;
                 const mYaw = -Math.PI * (0.42 + 0.08 * zoom);
-                const PITCH = 0.24;
-                const cosP = Math.cos(PITCH);
-                const sinP = Math.sin(PITCH);
-                const cosY = Math.cos(mYaw);
-                const sinY = Math.sin(mYaw);
-                const plateSpec = isBike
-                    ? { lx: 0.36, ly: 0.3725, hw: 0.065, hh: 0.0225 }
-                    : { lx: 1.17, ly: 0.207, hw: 0.105, hh: 0.024 };
-                const projM = (lx, ly, lz) => {
-                    const rx = lx * cosY + lz * sinY;
-                    const rz = -lx * sinY + lz * cosY;
-                    const persp = 5.2 / (5.2 - rz * 0.55);
-                    const sz = 96 * carScale;
-                    return { sx: carX + rx * sz * persp, sy: carY - (ly * cosP - rz * sinP) * sz * persp };
-                };
-                const tl = projM(plateSpec.lx, plateSpec.ly + plateSpec.hh, plateSpec.hw);
-                const br = projM(plateSpec.lx, plateSpec.ly - plateSpec.hh, -plateSpec.hw);
-                const padX = isBike ? 12 : 16;
-                const padY = isBike ? 9 : 11;
-                const pw = Math.abs(br.sx - tl.sx) + padX * 2;
-                const ph = Math.abs(br.sy - tl.sy) + padY * 2;
-                const px = (tl.sx + br.sx) * 0.5 - pw * 0.5;
-                const py = (tl.sy + br.sy) * 0.5 - ph * 0.5;
-                mCtx.save();
-                mCtx.strokeStyle = locked
-                    ? `rgba(16, 185, 129, ${alpha})`
-                    : `rgba(143, 243, 228, ${0.9 * alpha})`;
-                mCtx.lineWidth = 2;
-                mCtx.strokeRect(px, py, pw, ph);
-                mCtx.restore();
+                let px, py, pw, ph;
+                if (isBike) {
+                    const PITCH = 0.24;
+                    const cosP = Math.cos(PITCH);
+                    const sinP = Math.sin(PITCH);
+                    const cosY = Math.cos(mYaw);
+                    const sinY = Math.sin(mYaw);
+                    const plateSpec = { lx: 0.36, ly: 0.3725, hw: 0.065, hh: 0.0225 };
+                    const projM = (lx, ly, lz) => {
+                        const rx = lx * cosY + lz * sinY;
+                        const rz = -lx * sinY + lz * cosY;
+                        const persp = 5.2 / (5.2 - rz * 0.55);
+                        const sz = 96 * carScale;
+                        return { sx: carX + rx * sz * persp, sy: carY - (ly * cosP - rz * sinP) * sz * persp };
+                    };
+                    const tl = projM(plateSpec.lx, plateSpec.ly + plateSpec.hh, plateSpec.hw);
+                    const br = projM(plateSpec.lx, plateSpec.ly - plateSpec.hh, -plateSpec.hw);
+                    const padX = 12;
+                    const padY = 9;
+                    pw = Math.abs(br.sx - tl.sx) + padX * 2;
+                    ph = Math.abs(br.sy - tl.sy) + padY * 2;
+                    px = (tl.sx + br.sx) * 0.5 - pw * 0.5;
+                    py = (tl.sy + br.sy) * 0.5 - ph * 0.5;
+                } else {
+                    const pr = projectCarPlate({ x: carX, y: carY, yaw: mYaw, scale: carScale, roll: 0 });
+                    if (pr) {
+                        const padX = 6;
+                        const padY = 5;
+                        px = pr.x - padX;
+                        py = pr.y - padY;
+                        pw = pr.w + padX * 2;
+                        ph = pr.h + padY * 2;
+                    }
+                }
+                if (pw !== undefined) {
+                    mCtx.save();
+                    mCtx.strokeStyle = locked
+                        ? `rgba(16, 185, 129, ${alpha})`
+                        : `rgba(143, 243, 228, ${0.9 * alpha})`;
+                    mCtx.lineWidth = 2;
+                    mCtx.strokeRect(px, py, pw, ph);
+                    mCtx.restore();
+                }
             }
         };
 
@@ -682,20 +729,14 @@ export function useGateDrive({
         };
 
         const getCarFocusTransform = (car) => {
-            const { vw } = getWorldMetrics();
-            const isMobile = vw < 640;
-            const isTablet = vw >= 640 && vw < 1024;
-            const zoom = isMobile ? 1.32 : isTablet ? 1.25 : 1.26;
+            const { carZoom: zoom, isMobile, isTablet } = getZoomLevels();
             const targetXRatio = isMobile ? 0.5 : isTablet ? 0.52 : 0.56;
             const targetYRatio = isMobile ? 0.72 : isTablet ? 0.7 : 0.68;
             return getFocusTransform(Math.max(220, car.x), car.y - 20, zoom, targetXRatio, targetYRatio);
         };
 
         const getCameraZoomTransform = () => {
-            const { vw } = getWorldMetrics();
-            const isMobile = vw < 640;
-            const isTablet = vw >= 640 && vw < 1024;
-            const zoom = isMobile ? 1.75 : isTablet ? 1.85 : 2.15;
+            const { cameraZoom: zoom, isMobile, isTablet } = getZoomLevels();
             const targetXRatio = 0.5;
             const targetYRatio = isMobile ? 0.43 : isTablet ? 0.36 : 0.52;
             return getFocusTransform(
@@ -721,7 +762,16 @@ export function useGateDrive({
             if (mobileAnim.t >= 0.13) renderMobileCanvas();
         };
 
+        let disposed = false;
         syncSceneSize();
+        loadCar3D("/models/mercedes-benz_sls_amg_coupe_black_series.glb")
+            .then(() => {
+                if (disposed) return;
+                renderCanvas();
+                if (previewAnim.t > 0) renderPreviewCanvas();
+                if (mobileAnim.t >= 0.13) renderMobileCanvas();
+            })
+            .catch(() => { });
         renderCanvas();
         window.addEventListener("resize", syncAll);
         const rootResizeObserver =
@@ -2550,6 +2600,7 @@ export function useGateDrive({
         }, rootRef);
 
         return () => {
+            disposed = true;
             restartRef.current = null;
             fastCompleteRef.current = null;
             if (mobileRafId) {

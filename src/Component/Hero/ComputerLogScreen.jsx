@@ -252,7 +252,7 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
                           </span>
                         </div>
                         <div className="text-[9px] text-slate-500">
-                          {isBike ? "Blue" : "Teal"}
+                          {isBike ? "Blue" : "White"}
                         </div>
                       </div>
                     </div>

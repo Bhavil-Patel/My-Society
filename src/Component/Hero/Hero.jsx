@@ -95,7 +95,7 @@ export default function Hero({
       ref={rootRef}
       className="relative h-screen supports-[height:100dvh]:h-dvh min-h-[540px] w-full overflow-hidden bg-[#d7f1f4] font-['Bricolage_Grotesque',system-ui,sans-serif]"
     >
-      <div ref={sceneRef} className="absolute top-0 left-0 will-change-transform">
+      <div ref={sceneRef} className="absolute top-0 left-0">
         <svg
           viewBox="0 0 1440 900"
           preserveAspectRatio="none"
