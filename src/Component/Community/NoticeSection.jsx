@@ -103,7 +103,7 @@ export function NoticeSection({ onSelectCommunity }) {
   useStepScrollLock(isAnimatingRef, lockedScrollYRef);
   const { scrollYProgress } = useScroll({
     target: scrollTrackRef,
-    offset: ["start start", "end end"],
+    offset: ["start 88px", "end end"],
   });
   const [noticeStep, setNoticeStep] = useState(0); // 0..5
   const [noticeAutoStep, setNoticeAutoStep] = useState("idle");
@@ -360,8 +360,8 @@ export function NoticeSection({ onSelectCommunity }) {
   const noticeRangeEnd = Math.min(noticeStartIdx + NOTICES_PER_PAGE, noticesList.length);
 
   return (
-    <div ref={scrollTrackRef} className="relative min-h-[260vh]">
-      <div className="sticky top-[78px] flex min-h-[calc(100dvh-124px)] items-center py-2 sm:py-4 lg:top-0 lg:min-h-screen lg:py-12">
+    <div ref={scrollTrackRef} className="relative min-h-[240vh]">
+      <div className="sticky top-[78px] py-2 sm:py-3 lg:top-[84px] lg:flex lg:min-h-[calc(100dvh-126px)] lg:items-center lg:py-3">
         <div className="grid w-full grid-cols-1 items-center gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-10">
           {/* LEFT SECTION: Admin Panel (Notices) */}
           <div className="lg:col-span-7">

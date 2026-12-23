@@ -56,11 +56,11 @@ function Strip() {
       onMouseLeave={handleMouseLeave}
       className="fixed inset-x-0 bottom-0 z-50 overflow-hidden whitespace-nowrap border-t border-[#ff9b82]/40 bg-[#ff7a59] text-[13px] font-semibold text-[#2a0d05] shadow-[0_-6px_24px_rgba(0,0,0,0.28)]"
     >
-      <div ref={trackRef} className="inline-flex w-max py-[11px] will-change-transform">
+      <div ref={trackRef} className="inline-flex w-max py-[8px] will-change-transform">
         {[...TICKER, ...TICKER].map((t, i) => (
           <span key={i} className="inline-flex items-center">
-            <span className="mx-[22px]">{t}</span>
-            <span className="mx-[10px] text-[#2a0d05]/60">•</span>
+            <span className="mx-[22px] text-[12px]">{t}</span>
+            <span className="mx-[10px] text-[12px] text-[#2a0d05]/60">•</span>
           </span>
         ))}
       </div>

@@ -40,7 +40,7 @@ export default function Community() {
   return (
     <section
       id="community"
-      className="relative scroll-mt-0 overflow-x-clip bg-[#021516] px-3 pt-20 pb-16 text-white sm:px-6 sm:pt-24 sm:pb-24 lg:px-10 lg:pt-28 lg:pb-28 xl:px-14"
+      className="relative scroll-mt-0 overflow-x-clip bg-[#021516] px-3 pt-20 pb-8 text-white sm:px-6 sm:pt-24 sm:pb-10 lg:px-10 lg:pt-24 lg:pb-10 xl:px-14"
     >
       {/* Subtle Ambient Teal Glow */}
       <div
@@ -100,7 +100,7 @@ export default function Community() {
         </div>
 
         {/* Dynamic Result Based on Selected Radio Button */}
-        <div className="mt-8 sm:mt-12">
+        <div className="mt-4 sm:mt-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={selectedCommunity}
