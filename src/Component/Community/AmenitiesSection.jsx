@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -24,7 +24,6 @@ import {
   X,
 } from "lucide-react";
 import { ComputerMonitorFrame, MobilePhoneFrame } from "./DeviceFrames";
-import { useStepScrollLock } from "./useStepScrollLock";
 import { addDays, formatShortDayDate, toIsoDate, useCurrentTime } from "../Utils";
 
 const DAYS_OF_WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -228,7 +227,7 @@ function GPayLogo({ className = "h-5" }) {
   );
 }
 
-export function AmenitiesSection({ onSelectCommunity }) {
+export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStepComplete }) {
   const now = useCurrentTime();
   const todayIso = toIsoDate(now);
   const tomorrowIso = useMemo(
@@ -271,23 +270,13 @@ export function AmenitiesSection({ onSelectCommunity }) {
   const [processingText, setProcessingText] = useState("Connecting securely to HDFC Bank...");
   const [stage, setStage] = useState("idle"); // "idle" | "paying" | "confirmed"
 
-  // 6-step sequential scroll-driven animation state
-  const scrollTrackRef = useRef(null);
+  // 6-step sequential scroll-driven animation state (controlled by parent Community track)
   const mobileDetailRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
   const isAnimatingRef = useRef(false);
-  const lockedScrollYRef = useRef(null);
-  const currentStepRef = useRef(0);
-  const pendingStepRef = useRef(null);
-  useStepScrollLock(isAnimatingRef, lockedScrollYRef);
 
-  const { scrollYProgress } = useScroll({
-    target: scrollTrackRef,
-    offset: ["start 88px", "end end"],
-  });
-
-  const [amenityStep, setAmenityStep] = useState(0); // 0..6
+  const amenityStep = controlledStep; // 0..6
   const [autoStep, setAutoStep] = useState("idle");
 
   const demoBookingObj = useMemo(() => {
@@ -343,50 +332,10 @@ export function AmenitiesSection({ onSelectCommunity }) {
     stepIntervalsRef.current = [];
   }, []);
 
-  const getStepFromProgress = (p) => {
-    if (p < 0.06) return 0;
-    if (p < 0.22) return 1; // 1st scroll: tap Clubhouse & open booking screen
-    if (p < 0.40) return 2; // 2nd scroll: select date, slot, note & tap Book
-    if (p < 0.56) return 3; // 3rd scroll: GPay sheet -> Proceed to pay
-    if (p < 0.72) return 4; // 4th scroll: enter 4-digit UPI PIN & confirm
-    if (p < 0.86) return 5; // 5th scroll: processing -> GPay blue checkmark receipt
-    return 6;               // 6th scroll: booking confirmed on Mobile & Admin
-  };
-
-  const requestStep = useCallback((targetStep) => {
-    const current = currentStepRef.current;
-    if (isAnimatingRef.current) return;
-    if (targetStep === current) return;
-    const nextStep = current + Math.sign(targetStep - current);
-    pendingStepRef.current = null;
-    currentStepRef.current = nextStep;
-    if (nextStep !== 0) {
-      lockedScrollYRef.current = window.scrollY;
-      isAnimatingRef.current = true;
-    }
-    setAmenityStep(nextStep);
-  }, []);
-
   const finishCurrentStep = useCallback(() => {
-    pendingStepRef.current = null;
-    lockedScrollYRef.current = null;
     isAnimatingRef.current = false;
-  }, []);
-
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const targetStep = getStepFromProgress(Math.max(0, Math.min(1, latest)));
-    requestStep(targetStep);
-  });
-
-  useEffect(() => {
-    const initialStep = getStepFromProgress(
-      Math.max(0, Math.min(1, scrollYProgress.get()))
-    );
-    currentStepRef.current = initialStep;
-    pendingStepRef.current = null;
-    isAnimatingRef.current = false;
-    setAmenityStep(initialStep);
-  }, [scrollYProgress]);
+    onStepComplete?.();
+  }, [onStepComplete]);
 
   useEffect(() => {
     clearStepTimers();
@@ -607,8 +556,8 @@ export function AmenitiesSection({ onSelectCommunity }) {
   };
 
   return (
-    <div ref={scrollTrackRef} className="relative min-h-[300vh]">
-      <div className="sticky top-[78px] py-2 sm:py-3 lg:top-[84px] lg:flex lg:min-h-[calc(100dvh-126px)] lg:items-center lg:py-3">
+    <div className="w-full">
+      <div>
         <div className="w-full space-y-2.5 sm:space-y-4">
           <div className="grid grid-cols-1 items-center gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-8">
             {/* LEFT: Computer Admin Panel (Amenities) */}

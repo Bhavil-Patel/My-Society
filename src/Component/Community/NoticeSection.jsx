@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   Bell,
@@ -17,7 +17,6 @@ import {
   X,
 } from "lucide-react";
 import { ComputerMonitorFrame, MobilePhoneFrame, SocietyBadgeIcon } from "./DeviceFrames";
-import { useStepScrollLock } from "./useStepScrollLock";
 import { formatClock, formatDateTime, formatShortDayDate, useCurrentTime } from "../Utils";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -67,7 +66,7 @@ function formatClose(dateStr) {
   return `${d} ${MONTHS[m - 1]}, 11:59 pm`;
 }
 
-export function NoticeSection({ onSelectCommunity }) {
+export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepComplete }) {
   const now = useCurrentTime();
   const clockText = formatClock(now);
   const shortDateText = formatShortDayDate(now);
@@ -91,21 +90,12 @@ export function NoticeSection({ onSelectCommunity }) {
   // Flow state: "idle" -> "sent" (lock screen) -> "opened" (detail) -> "acted" (list)
   const [stage, setStage] = useState("idle");
 
-  // 5-step sequential scroll-driven animation state
-  const scrollTrackRef = useRef(null);
+  // 5-step sequential scroll-driven animation state (controlled by parent Community track)
   const noticeModalRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
   const isAnimatingRef = useRef(false);
-  const lockedScrollYRef = useRef(null);
-  const currentStepRef = useRef(0);
-  const pendingStepRef = useRef(null);
-  useStepScrollLock(isAnimatingRef, lockedScrollYRef);
-  const { scrollYProgress } = useScroll({
-    target: scrollTrackRef,
-    offset: ["start 88px", "end end"],
-  });
-  const [noticeStep, setNoticeStep] = useState(0); // 0..5
+  const noticeStep = controlledStep; // 0..5
   const [noticeAutoStep, setNoticeAutoStep] = useState("idle");
   const targetCloseDate = useMemo(() => getFutureIsoDate(7), []);
   const demoNoticeObj = useMemo(() => {
@@ -131,47 +121,10 @@ export function NoticeSection({ onSelectCommunity }) {
     stepIntervalsRef.current = [];
   }, []);
 
-  const getStepFromProgress = (p) => {
-    if (p < 0.08) return 0;
-    if (p < 0.28) return 1; // 1st scroll: click New Notice & open modal
-    if (p < 0.50) return 2; // 2nd scroll: fill Notice form
-    if (p < 0.70) return 3; // 3rd scroll: post Notice & notify mobile
-    if (p < 0.86) return 4; // 4th scroll: tap notification & open detail
-    return 5;               // 5th scroll: view pinned Important notice in list
-  };
-
-  const requestStep = useCallback((targetStep) => {
-    const current = currentStepRef.current;
-    if (isAnimatingRef.current) return;
-    if (targetStep === current) return;
-    const nextStep = current + Math.sign(targetStep - current);
-    pendingStepRef.current = null;
-    currentStepRef.current = nextStep;
-    if (nextStep !== 0) {
-      lockedScrollYRef.current = window.scrollY;
-      isAnimatingRef.current = true;
-    }
-    setNoticeStep(nextStep);
-  }, []);
-
   const finishCurrentStep = useCallback(() => {
-    pendingStepRef.current = null;
-    lockedScrollYRef.current = null;
     isAnimatingRef.current = false;
-  }, []);
-
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const targetStep = getStepFromProgress(Math.max(0, Math.min(1, latest)));
-    requestStep(targetStep);
-  });
-
-  useEffect(() => {
-    const initialStep = getStepFromProgress(Math.max(0, Math.min(1, scrollYProgress.get())));
-    currentStepRef.current = initialStep;
-    pendingStepRef.current = null;
-    isAnimatingRef.current = false;
-    setNoticeStep(initialStep);
-  }, [scrollYProgress]);
+    onStepComplete?.();
+  }, [onStepComplete]);
 
   useEffect(() => {
     clearStepTimers();
@@ -360,8 +313,8 @@ export function NoticeSection({ onSelectCommunity }) {
   const noticeRangeEnd = Math.min(noticeStartIdx + NOTICES_PER_PAGE, noticesList.length);
 
   return (
-    <div ref={scrollTrackRef} className="relative min-h-[240vh]">
-      <div className="sticky top-[78px] py-2 sm:py-3 lg:top-[84px] lg:flex lg:min-h-[calc(100dvh-126px)] lg:items-center lg:py-3">
+    <div className="w-full">
+      <div>
         <div className="grid w-full grid-cols-1 items-center gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-10">
           {/* LEFT SECTION: Admin Panel (Notices) */}
           <div className="lg:col-span-7">

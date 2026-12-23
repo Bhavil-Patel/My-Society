@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   Bell,
@@ -19,7 +19,6 @@ import {
   X,
 } from "lucide-react";
 import { ComputerMonitorFrame, MobilePhoneFrame } from "./DeviceFrames";
-import { useStepScrollLock } from "./useStepScrollLock";
 
 const INITIAL_CATEGORIES = [
   { id: "Plumbing", name: "Plumbing", shown: true },
@@ -108,7 +107,7 @@ function TapPulse({ active, className = "" }) {
   );
 }
 
-export function HelpDeskSection({ onSelectCommunity }) {
+export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepComplete }) {
   const [adminTab] = useState("complaints");
   const [searchQuery] = useState("");
   const [statusFilter] = useState("All statuses");
@@ -134,25 +133,15 @@ export function HelpDeskSection({ onSelectCommunity }) {
   // Flow status indicator: "idle" | "raised" | "resolved" | "closed"
   const [stage, setStage] = useState("idle");
 
-  // 6-step sequential scroll-driven animation state
-  const scrollTrackRef = useRef(null);
+  // 7-step sequential scroll-driven animation state (controlled by parent Community track)
   const mobileFormRef = useRef(null);
   const mobileDetailRef = useRef(null);
   const adminDrawerRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
   const isAnimatingRef = useRef(false);
-  const lockedScrollYRef = useRef(null);
-  const currentStepRef = useRef(0);
-  const pendingStepRef = useRef(null);
-  useStepScrollLock(isAnimatingRef, lockedScrollYRef);
 
-  const { scrollYProgress } = useScroll({
-    target: scrollTrackRef,
-    offset: ["start 88px", "end end"],
-  });
-
-  const [helpStep, setHelpStep] = useState(0); // 0..6
+  const helpStep = controlledStep; // 0..7
   const [autoStep, setAutoStep] = useState("idle");
 
   const visibleCategories = useMemo(
@@ -281,51 +270,10 @@ export function HelpDeskSection({ onSelectCommunity }) {
     stepIntervalsRef.current = [];
   }, []);
 
-  const getStepFromProgress = (p) => {
-    if (p < 0.05) return 0;
-    if (p < 0.16) return 1; // 1st scroll: tap Raise A Complaint & open form
-    if (p < 0.30) return 2; // 2nd scroll: fill complaint form automatically
-    if (p < 0.44) return 3; // 3rd scroll: submit complaint & show on admin
-    if (p < 0.59) return 4; // 4th scroll: admin opens, assigns & just sends a message
-    if (p < 0.72) return 5; // 5th scroll: resident taps notification & reads message
-    if (p < 0.86) return 6; // 6th scroll: admin sends final reply & marks resolved
-    return 7;               // 7th scroll: resident rates 5/5, comments & closes
-  };
-
-  const requestStep = useCallback((targetStep) => {
-    const current = currentStepRef.current;
-    if (isAnimatingRef.current) return;
-    if (targetStep === current) return;
-    const nextStep = current + Math.sign(targetStep - current);
-    pendingStepRef.current = null;
-    currentStepRef.current = nextStep;
-    if (nextStep !== 0) {
-      lockedScrollYRef.current = window.scrollY;
-      isAnimatingRef.current = true;
-    }
-    setHelpStep(nextStep);
-  }, []);
-
   const finishCurrentStep = useCallback(() => {
-    pendingStepRef.current = null;
-    lockedScrollYRef.current = null;
     isAnimatingRef.current = false;
-  }, []);
-
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const targetStep = getStepFromProgress(Math.max(0, Math.min(1, latest)));
-    requestStep(targetStep);
-  });
-
-  useEffect(() => {
-    const initialStep = getStepFromProgress(
-      Math.max(0, Math.min(1, scrollYProgress.get()))
-    );
-    currentStepRef.current = initialStep;
-    pendingStepRef.current = null;
-    isAnimatingRef.current = false;
-    setHelpStep(initialStep);
-  }, [scrollYProgress]);
+    onStepComplete?.();
+  }, [onStepComplete]);
 
   useEffect(() => {
     clearStepTimers();
@@ -751,8 +699,8 @@ export function HelpDeskSection({ onSelectCommunity }) {
   const rangeEnd = totalCount;
 
   return (
-    <div ref={scrollTrackRef} className="relative min-h-[320vh]">
-      <div className="sticky top-[78px] py-2 sm:py-3 lg:top-[84px] lg:flex lg:min-h-[calc(100dvh-126px)] lg:items-center lg:py-3">
+    <div className="w-full">
+      <div>
         <div className="w-full space-y-2.5 sm:space-y-4">
           <div className="grid grid-cols-1 items-center gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-8">
             {/* LEFT: User Mobile App (Helpdesk) */}

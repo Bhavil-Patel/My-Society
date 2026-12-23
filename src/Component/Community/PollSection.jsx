@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Bell,
   Check,
@@ -15,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { ComputerMonitorFrame, MobilePhoneFrame, SocietyBadgeIcon } from "./DeviceFrames";
-import { useStepScrollLock } from "./useStepScrollLock";
 import { formatClock, formatShortDayDate, useCurrentTime } from "../Utils";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -67,7 +66,7 @@ function formatClose(dateStr) {
   return `${d} ${MONTHS[m - 1]}, 11:59 pm`;
 }
 
-export function PollSection({ onSelectCommunity }) {
+export function PollSection({ onSelectCommunity, controlledStep = 0, onStepComplete }) {
   const now = useCurrentTime();
   const clockText = formatClock(now);
   const shortDateText = formatShortDayDate(now);
@@ -91,21 +90,12 @@ export function PollSection({ onSelectCommunity }) {
   const [stage, setStage] = useState("idle");
   const [showNewPollModal, setShowNewPollModal] = useState(false);
 
-  // 5-step sequential scroll-driven animation state
-  const scrollTrackRef = useRef(null);
+  // 5-step sequential scroll-driven animation state (controlled by parent Community track)
   const pollModalRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
   const isAnimatingRef = useRef(false);
-  const lockedScrollYRef = useRef(null);
-  const currentStepRef = useRef(0);
-  const pendingStepRef = useRef(null);
-  useStepScrollLock(isAnimatingRef, lockedScrollYRef);
-  const { scrollYProgress } = useScroll({
-    target: scrollTrackRef,
-    offset: ["start 88px", "end end"],
-  });
-  const [pollStep, setPollStep] = useState(0); // 0..5
+  const pollStep = controlledStep; // 0..5
   const [pollAutoStep, setPollAutoStep] = useState("idle");
   const targetCloseDate = useMemo(() => getFutureIsoDate(7), []);
   const demoPollObj = useMemo(
@@ -132,47 +122,10 @@ export function PollSection({ onSelectCommunity }) {
     stepIntervalsRef.current = [];
   }, []);
 
-  const getStepFromProgress = (p) => {
-    if (p < 0.08) return 0;
-    if (p < 0.28) return 1; // 1st scroll: click New Poll & open form
-    if (p < 0.50) return 2; // 2nd scroll: fill form
-    if (p < 0.70) return 3; // 3rd scroll: submit form & notify mobile
-    if (p < 0.86) return 4; // 4th scroll: click notification & open poll
-    return 5;               // 5th scroll: add vote
-  };
-
-  const requestStep = useCallback((targetStep) => {
-    const current = currentStepRef.current;
-    if (isAnimatingRef.current) return;
-    if (targetStep === current) return;
-    const nextStep = current + Math.sign(targetStep - current);
-    pendingStepRef.current = null;
-    currentStepRef.current = nextStep;
-    if (nextStep !== 0) {
-      lockedScrollYRef.current = window.scrollY;
-      isAnimatingRef.current = true;
-    }
-    setPollStep(nextStep);
-  }, []);
-
   const finishCurrentStep = useCallback(() => {
-    pendingStepRef.current = null;
-    lockedScrollYRef.current = null;
     isAnimatingRef.current = false;
-  }, []);
-
-  useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const targetStep = getStepFromProgress(Math.max(0, Math.min(1, latest)));
-    requestStep(targetStep);
-  });
-
-  useEffect(() => {
-    const initialStep = getStepFromProgress(Math.max(0, Math.min(1, scrollYProgress.get())));
-    currentStepRef.current = initialStep;
-    pendingStepRef.current = null;
-    isAnimatingRef.current = false;
-    setPollStep(initialStep);
-  }, [scrollYProgress]);
+    onStepComplete?.();
+  }, [onStepComplete]);
 
   useEffect(() => {
     clearStepTimers();
@@ -433,8 +386,8 @@ export function PollSection({ onSelectCommunity }) {
   ).length;
 
   return (
-    <div ref={scrollTrackRef} className="relative min-h-[240vh]">
-      <div className="sticky top-[78px] py-2 sm:py-3 lg:top-[84px] lg:flex lg:min-h-[calc(100dvh-126px)] lg:items-center lg:py-3">
+    <div className="w-full">
+      <div>
         <div className="grid w-full grid-cols-1 items-center gap-3 sm:gap-5 lg:grid-cols-12 lg:gap-10">
           {/* LEFT SECTION: Admin Panel (Polls) */}
           <div className="lg:col-span-7">

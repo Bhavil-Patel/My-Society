@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
 import { CalendarCheck, HelpCircle, Megaphone, Vote } from "lucide-react";
 import { PollSection } from "./PollSection";
 import { NoticeSection } from "./NoticeSection";
 import { HelpDeskSection } from "./HelpDeskSection";
 import { AmenitiesSection } from "./AmenitiesSection";
+import { useStepScrollLock } from "./useStepScrollLock";
 
 const COMMUNITY_OPTIONS = [
   {
@@ -33,9 +34,176 @@ const COMMUNITY_OPTIONS = [
   },
 ];
 
+// Sequential scroll steps across all 4 community demos (indices 0..23):
+// Poll (0..5) -> Notice (1..5) -> HelpDesk (1..7) -> Amenities (1..6)
+const SEQUENCE_STEPS = [
+  { section: "poll", step: 0 },
+  { section: "poll", step: 1 },
+  { section: "poll", step: 2 },
+  { section: "poll", step: 3 },
+  { section: "poll", step: 4 },
+  { section: "poll", step: 5 },
+  { section: "notice", step: 1 },
+  { section: "notice", step: 2 },
+  { section: "notice", step: 3 },
+  { section: "notice", step: 4 },
+  { section: "notice", step: 5 },
+  { section: "helpdesk", step: 1 },
+  { section: "helpdesk", step: 2 },
+  { section: "helpdesk", step: 3 },
+  { section: "helpdesk", step: 4 },
+  { section: "helpdesk", step: 5 },
+  { section: "helpdesk", step: 6 },
+  { section: "helpdesk", step: 7 },
+  { section: "amenities", step: 1 },
+  { section: "amenities", step: 2 },
+  { section: "amenities", step: 3 },
+  { section: "amenities", step: 4 },
+  { section: "amenities", step: 5 },
+  { section: "amenities", step: 6 },
+];
+
+const LAST_INDEX = SEQUENCE_STEPS.length - 1;
+
+const SECTION_START_INDEX = {
+  poll: 0,
+  notice: 6,
+  helpdesk: 11,
+  amenities: 18,
+};
+
+function getIndexFromProgress(p) {
+  const clamped = Math.max(0, Math.min(1, p));
+  return Math.round(clamped * LAST_INDEX);
+}
+
 export default function Community() {
-  const [selectedCommunity, setSelectedCommunity] = useState("poll");
+  const [seqIndex, setSeqIndex] = useState(0);
+  const currentSeq = SEQUENCE_STEPS[seqIndex] || SEQUENCE_STEPS[0];
+  const selectedCommunity = currentSeq.section;
+  const activeStep = currentSeq.step;
   const activeMeta = COMMUNITY_OPTIONS.find((opt) => opt.id === selectedCommunity);
+
+  const scrollTrackRef = useRef(null);
+  const isAnimatingRef = useRef(false);
+  const lockedScrollYRef = useRef(null);
+  const currentIndexRef = useRef(0);
+  const safetyTimerRef = useRef(null);
+  const isProgrammaticScrollRef = useRef(false);
+  const programmaticScrollTimerRef = useRef(null);
+
+  useStepScrollLock(isAnimatingRef, lockedScrollYRef);
+
+  const { scrollYProgress } = useScroll({
+    target: scrollTrackRef,
+    offset: ["start 84px", "end end"],
+  });
+
+  const clearSafetyTimer = useCallback(() => {
+    if (safetyTimerRef.current) {
+      clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = null;
+    }
+  }, []);
+
+  const clearProgrammaticScroll = useCallback(() => {
+    isProgrammaticScrollRef.current = false;
+    if (programmaticScrollTimerRef.current) {
+      clearTimeout(programmaticScrollTimerRef.current);
+      programmaticScrollTimerRef.current = null;
+    }
+  }, []);
+
+  const handleStepComplete = useCallback(() => {
+    clearSafetyTimer();
+    lockedScrollYRef.current = null;
+    isAnimatingRef.current = false;
+  }, [clearSafetyTimer]);
+
+  const requestIndex = useCallback(
+    (targetIdx) => {
+      if (isProgrammaticScrollRef.current) return;
+      const current = currentIndexRef.current;
+      if (isAnimatingRef.current) return;
+      if (targetIdx === current) return;
+
+      const nextIdx = current + Math.sign(targetIdx - current);
+      currentIndexRef.current = nextIdx;
+
+      if (nextIdx !== 0) {
+        lockedScrollYRef.current = window.scrollY;
+        isAnimatingRef.current = true;
+        clearSafetyTimer();
+        // Safety unlock in case a tab switch interrupts a step animation
+        safetyTimerRef.current = setTimeout(() => {
+          lockedScrollYRef.current = null;
+          isAnimatingRef.current = false;
+          safetyTimerRef.current = null;
+        }, 5500);
+      } else {
+        handleStepComplete();
+      }
+
+      setSeqIndex(nextIdx);
+    },
+    [clearSafetyTimer, handleStepComplete]
+  );
+
+  useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    const targetIdx = getIndexFromProgress(latest);
+    requestIndex(targetIdx);
+  });
+
+  useEffect(() => {
+    const initialIdx = getIndexFromProgress(scrollYProgress.get());
+    currentIndexRef.current = initialIdx;
+    isAnimatingRef.current = false;
+    lockedScrollYRef.current = null;
+    setSeqIndex(initialIdx);
+    return () => {
+      clearSafetyTimer();
+      clearProgrammaticScroll();
+    };
+  }, [scrollYProgress, clearSafetyTimer, clearProgrammaticScroll]);
+
+  // Manual click on any radio tab pill jumps directly to that section & syncs scroll position
+  const handleSelectCommunity = useCallback(
+    (sectionId) => {
+      const targetIdx = SECTION_START_INDEX[sectionId] ?? 0;
+      clearSafetyTimer();
+      clearProgrammaticScroll();
+      lockedScrollYRef.current = null;
+      isAnimatingRef.current = false;
+      currentIndexRef.current = targetIdx;
+      setSeqIndex(targetIdx);
+
+      const track = scrollTrackRef.current;
+      if (!track) return;
+      const rect = track.getBoundingClientRect();
+      const trackTopDoc = window.scrollY + rect.top;
+      const startY = trackTopDoc - 84;
+      const endY = trackTopDoc + track.offsetHeight - window.innerHeight;
+      const scrollable = Math.max(0, endY - startY);
+      const progress = LAST_INDEX > 0 ? targetIdx / LAST_INDEX : 0;
+      const destY = Math.max(0, startY + scrollable * progress);
+
+      if (Math.abs(window.scrollY - destY) < 4) return;
+
+      isProgrammaticScrollRef.current = true;
+      const onScrollEnd = () => {
+        window.removeEventListener("scrollend", onScrollEnd);
+        clearProgrammaticScroll();
+      };
+      window.addEventListener("scrollend", onScrollEnd, { once: true });
+      programmaticScrollTimerRef.current = setTimeout(() => {
+        window.removeEventListener("scrollend", onScrollEnd);
+        clearProgrammaticScroll();
+      }, 1500);
+
+      window.scrollTo({ top: destY, behavior: "smooth" });
+    },
+    [clearSafetyTimer, clearProgrammaticScroll]
+  );
 
   return (
     <section
@@ -68,61 +236,83 @@ export default function Community() {
           <p className="mt-3 text-sm leading-relaxed text-white/75 sm:text-base">
             {activeMeta?.subtitle}
           </p>
-
-          {/* 4 Radio Buttons */}
-          <fieldset className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:mt-7 sm:gap-3">
-            <legend className="sr-only">Select Community Feature</legend>
-            {COMMUNITY_OPTIONS.map((option) => {
-              const Icon = option.icon;
-              const checked = selectedCommunity === option.id;
-              return (
-                <label
-                  key={option.id}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition-all sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm ${checked
-                    ? "border-[#8ff3e4] bg-[#0fa3a8] text-white shadow-[0_10px_28px_rgba(15,163,168,0.38)]"
-                    : "border-white/15 bg-[#052326]/80 text-[#8ff3e4]/85 hover:border-[#8ff3e4]/45 hover:bg-[#073135]"
-                    }`}
-                >
-                  <input
-                    type="radio"
-                    name="communitySection"
-                    value={option.id}
-                    checked={checked}
-                    onChange={() => setSelectedCommunity(option.id)}
-                    className="h-3.5 w-3.5 cursor-pointer accent-[#8ff3e4]"
-                  />
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{option.label}</span>
-                </label>
-              );
-            })}
-          </fieldset>
         </div>
 
-        {/* Dynamic Result Based on Selected Radio Button */}
-        <div className="mt-4 sm:mt-6">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={selectedCommunity}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-            >
-              {selectedCommunity === "poll" && (
-                <PollSection onSelectCommunity={setSelectedCommunity} />
-              )}
-              {selectedCommunity === "notice" && (
-                <NoticeSection onSelectCommunity={setSelectedCommunity} />
-              )}
-              {selectedCommunity === "helpdesk" && (
-                <HelpDeskSection onSelectCommunity={setSelectedCommunity} />
-              )}
-              {selectedCommunity === "amenities" && (
-                <AmenitiesSection onSelectCommunity={setSelectedCommunity} />
-              )}
-            </motion.div>
-          </AnimatePresence>
+        {/* Unified Scroll Track: Poll -> Notice -> HelpDesk -> Amenities */}
+        <div ref={scrollTrackRef} className="relative mt-4 min-h-[760vh] sm:mt-6">
+          <div className="sticky top-[78px] py-2 sm:py-3 lg:top-[84px] lg:flex lg:min-h-[calc(100dvh-126px)] lg:flex-col lg:justify-center lg:py-2">
+            {/* 4 Radio Buttons pinned right above the devices */}
+            <fieldset className="mb-3 flex flex-wrap items-center justify-center gap-2 sm:mb-4 sm:gap-3 lg:mb-5">
+              <legend className="sr-only">Select Community Feature</legend>
+              {COMMUNITY_OPTIONS.map((option) => {
+                const Icon = option.icon;
+                const checked = selectedCommunity === option.id;
+                return (
+                  <label
+                    key={option.id}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all sm:gap-2 sm:px-5 sm:py-2 sm:text-sm ${
+                      checked
+                        ? "border-[#8ff3e4] bg-[#0fa3a8] text-white shadow-[0_10px_28px_rgba(15,163,168,0.38)]"
+                        : "border-white/15 bg-[#052326]/85 text-[#8ff3e4]/85 hover:border-[#8ff3e4]/45 hover:bg-[#073135]"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="communitySection"
+                      value={option.id}
+                      checked={checked}
+                      onChange={() => handleSelectCommunity(option.id)}
+                      className="h-3.5 w-3.5 cursor-pointer accent-[#8ff3e4]"
+                    />
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{option.label}</span>
+                  </label>
+                );
+              })}
+            </fieldset>
+
+            {/* Dynamic Result Based on Scroll / Selected Radio Button */}
+            <div className="w-full">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={selectedCommunity}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.25, ease: "easeOut" }}
+                >
+                  {selectedCommunity === "poll" && (
+                    <PollSection
+                      onSelectCommunity={handleSelectCommunity}
+                      controlledStep={activeStep}
+                      onStepComplete={handleStepComplete}
+                    />
+                  )}
+                  {selectedCommunity === "notice" && (
+                    <NoticeSection
+                      onSelectCommunity={handleSelectCommunity}
+                      controlledStep={activeStep}
+                      onStepComplete={handleStepComplete}
+                    />
+                  )}
+                  {selectedCommunity === "helpdesk" && (
+                    <HelpDeskSection
+                      onSelectCommunity={handleSelectCommunity}
+                      controlledStep={activeStep}
+                      onStepComplete={handleStepComplete}
+                    />
+                  )}
+                  {selectedCommunity === "amenities" && (
+                    <AmenitiesSection
+                      onSelectCommunity={handleSelectCommunity}
+                      controlledStep={activeStep}
+                      onStepComplete={handleStepComplete}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
         </div>
       </div>
     </section>
