@@ -196,9 +196,9 @@ export function useGateDrive({
         const getEffectiveCanvasDpr = (wCss, hCss) => {
             const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
             const { cameraZoom } = getZoomLevels();
-            // Balanced oversampling keeps zoom crisp without allocating giant 6K GPU buffers
-            const desiredDpr = Math.min(baseDpr * Math.min(cameraZoom, 1.35), 2.25);
-            const maxDim = 3840;
+            // Match the backing store to CSS zoom so the car and plate stay sharp when zoomed in
+            const desiredDpr = Math.min(baseDpr * cameraZoom, 3);
+            const maxDim = 4096;
             const dimCapDpr = Math.min(maxDim / wCss, maxDim / hCss);
             return Math.max(1, Math.min(desiredDpr, dimCapDpr));
         };

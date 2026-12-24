@@ -236,8 +236,10 @@ export function drawCar3D(ctx, state) {
   const w = 3.4 * 96 * scale, h = w / 1.7;
   const tf = ctx.getTransform();
   const sharp = Math.hypot(tf.a, tf.b) || 1;
-  // Supersample the WebGL buffer slightly for crisp edges, badges, and plate text when zoomed
-  const renderW = Math.min(2048, Math.max(1, Math.round(w * sharp * 1.5)));
+  // Rear/front views only fill ~28% of the 3.4-unit frustum width, so supersample generously
+  // and bucket to 256px steps to avoid reallocating the WebGL buffer every animation frame.
+  const desiredW = Math.max(w * sharp * 2.5, 1600);
+  const renderW = Math.min(2048, Math.ceil(desiredW / 256) * 256);
   const renderH = Math.max(1, Math.round(renderW / 1.7));
   if (r.renderer.domElement.width !== renderW || r.renderer.domElement.height !== renderH) {
     r.renderer.setSize(renderW, renderH, false);
