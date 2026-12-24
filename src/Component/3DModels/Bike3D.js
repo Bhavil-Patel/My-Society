@@ -379,14 +379,14 @@ export function drawBike3D(ctx, state) {
       const [o, u, v] = it.plate;
       ctx.save();
       ctx.transform((u[0] - o[0]) / 100, (u[1] - o[1]) / 100, (v[0] - o[0]) / 36, (v[1] - o[1]) / 36, o[0], o[1]);
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "700 20px monospace";
+      ctx.fillStyle = "#000000";
+      ctx.font = "900 21px Arial, Helvetica, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.strokeStyle = "#0f172a";
+      ctx.strokeStyle = "#000000";
       ctx.lineWidth = 2;
       ctx.strokeRect(2, 2, 96, 32);
-      ctx.fillText(plateNumber, 50, 19, 90);
+      ctx.fillText(plateNumber, 50, 19, 92);
       ctx.restore();
     }
     if (it.image) {
