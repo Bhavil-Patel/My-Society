@@ -16,7 +16,13 @@ export const VehicleLogHighlight = forwardRef(function VehicleLogHighlight(
       className="pointer-events-none absolute inset-x-3 top-[68px] z-20 mx-auto w-[min(94vw,380px)] opacity-0 sm:inset-x-auto sm:top-auto sm:bottom-14 sm:left-4 sm:mx-0 sm:w-[min(45vw,320px)] lg:inset-y-0 lg:left-6 lg:my-auto lg:h-fit lg:w-[min(28vw,340px)] xl:left-14"
       aria-live="polite"
     >
-      <div className="overflow-hidden rounded-2xl border border-[#8ff3e4]/40 bg-[#021516]/90 p-3 text-white shadow-[0_24px_60px_rgba(2,21,22,0.55)] backdrop-blur-xl sm:p-4 lg:p-5">
+      <div
+        className={`glass-rim-dark overflow-hidden rounded-2xl border bg-[#021516]/90 p-3 text-white backdrop-blur-xl transition-[border-color,box-shadow] duration-500 sm:p-4 lg:p-5 ${
+          isVerified
+            ? "border-[#8ff3e4]/75 shadow-[0_24px_60px_rgba(2,21,22,0.55),0_0_26px_rgba(143,243,228,0.22)]"
+            : "border-[#8ff3e4]/40"
+        }`}
+      >
         {/* Highlight badge */}
         <div className="inline-flex items-center gap-2 rounded-full border border-[#8ff3e4]/35 bg-[#0fa3a8]/20 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-[#8ff3e4] uppercase sm:px-3 sm:py-1">
           <span

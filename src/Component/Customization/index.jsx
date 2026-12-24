@@ -79,12 +79,13 @@ function PhoneFrame({ title, badge, highlight, children, footer }) {
 
       {/* Phone shell */}
       <motion.div
+        whileHover={{ y: -4 }}
         animate={{
           borderColor: highlight
             ? "rgba(143, 243, 228, 0.55)"
             : "rgba(255, 255, 255, 0.14)",
           boxShadow: highlight
-            ? "0 24px 60px -12px rgba(15, 163, 168, 0.38)"
+            ? "0 24px 60px -12px rgba(15, 163, 168, 0.42), 0 0 28px rgba(143, 243, 228, 0.12)"
             : "0 18px 40px -16px rgba(0, 0, 0, 0.55)",
         }}
         transition={{ duration: 0.4 }}
@@ -166,16 +167,28 @@ export default function Customization() {
     >
       {/* Top divider */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#8ff3e4]/25 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#8ff3e4]/35 to-transparent"
+        aria-hidden="true"
+      />
+
+      {/* Subtle architectural dot grid */}
+      <div
+        className="bg-dot-grid pointer-events-none absolute inset-0 opacity-35"
+        style={{
+          maskImage:
+            "radial-gradient(65% 55% at 50% 42%, black 0%, transparent 100%)",
+          WebkitMaskImage:
+            "radial-gradient(65% 55% at 50% 42%, black 0%, transparent 100%)",
+        }}
         aria-hidden="true"
       />
 
       {/* Ambient glow */}
       <div
-        className="pointer-events-none absolute top-28 left-1/2 h-[460px] w-[min(94vw,900px)] -translate-x-1/2 rounded-full opacity-20 blur-3xl"
+        className="animate-ambient-breathe pointer-events-none absolute top-28 left-1/2 h-[480px] w-[min(94vw,920px)] rounded-full blur-3xl"
         style={{
           background:
-            "radial-gradient(circle, rgba(15,163,168,0.5) 0%, rgba(2,21,22,0) 72%)",
+            "radial-gradient(circle, rgba(15,163,168,0.48) 0%, rgba(143,243,228,0.1) 40%, rgba(2,21,22,0) 72%)",
         }}
         aria-hidden="true"
       />
@@ -189,13 +202,16 @@ export default function Customization() {
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="mx-auto max-w-2xl text-center"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#8ff3e4]/25 bg-[#052a2c]/80 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-[#8ff3e4] uppercase">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#8ff3e4]/25 bg-[#052a2c]/80 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-[#8ff3e4] uppercase shadow-[0_0_20px_rgba(15,163,168,0.18)] backdrop-blur-sm">
             <Sparkles className="h-3.5 w-3.5" />
             Customization
           </div>
 
           <h2 className="mt-4 text-[1.75rem] leading-[1.12] font-extrabold tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
-            Your rules. <span className="text-[#8ff3e4]">Only in your app.</span>
+            Your rules.{" "}
+            <span className="bg-gradient-to-r from-[#8ff3e4] via-[#b8faf0] to-[#0fa3a8] bg-clip-text text-transparent">
+              Only in your app.
+            </span>
           </h2>
 
           <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base">
@@ -263,6 +279,32 @@ export default function Customization() {
 
         {/* Side-by-Side Phone Comparison */}
         <div className="relative mx-auto mt-6 grid max-w-4xl grid-cols-1 items-start justify-items-center gap-8 sm:mt-8 md:mt-10 md:grid-cols-2 md:gap-8 lg:gap-12">
+          {/* Isolated-update bridge indicator (desktop only) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-[54%] left-1/2 z-20 hidden -translate-x-1/2 -translate-y-1/2 flex-col items-center md:flex"
+          >
+            <div className="h-14 w-px bg-gradient-to-b from-transparent via-white/15 to-transparent" />
+            <motion.div
+              animate={{
+                borderColor:
+                  step === 2 ? "rgba(143, 243, 228, 0.65)" : "rgba(255, 255, 255, 0.16)",
+                scale: step === 2 ? 1.08 : 1,
+                backgroundColor:
+                  step === 2 ? "rgba(11, 74, 77, 0.92)" : "rgba(4, 29, 32, 0.9)",
+              }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              className="flex h-9 w-9 items-center justify-center rounded-full border text-white/60 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-md"
+            >
+              <Lock
+                className={`h-4 w-4 transition-colors duration-300 ${
+                  step === 2 ? "text-[#8ff3e4]" : "text-white/40"
+                }`}
+              />
+            </motion.div>
+            <div className="h-14 w-px bg-gradient-to-b from-transparent via-white/15 to-transparent" />
+          </div>
+
           {/* Request Bubble Floating Above Left Phone (Step 1) */}
           <div className="relative flex w-full flex-col items-center">
             <div className="mb-2 flex min-h-[46px] w-full items-end justify-center sm:min-h-[52px]">

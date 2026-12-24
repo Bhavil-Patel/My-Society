@@ -111,13 +111,19 @@ export default function Hero({
 
           {/* Sky */}
           <R d={[[0, 0, 1440, 900, "url(#daySky)"]]} />
-          <circle cx="1240" cy="140" r="165" fill="url(#sunGlow)" />
-          <circle cx="1240" cy="140" r="32" fill="#fffdf2" opacity="0.94" />
-          <g className="hero-cloud-1" opacity="0.86">
+          <g className="hero-sun-halo" style={{ transformOrigin: "1240px 140px" }}>
+            <circle cx="1240" cy="140" r="195" fill="url(#sunGlow)" opacity="0.65" />
+          </g>
+          <circle cx="1240" cy="140" r="145" fill="url(#sunGlow)" />
+          <circle cx="1240" cy="140" r="32" fill="#fffdf2" opacity="0.96" />
+          <g className="hero-cloud-1" opacity="0.88">
             <path fill={WHITE} d="M110 148 h160 a26 26 0 0 0 -10 -48 a38 38 0 0 0 -72 -12 a32 32 0 0 0 -62 18 a22 22 0 0 0 -16 42 z" />
           </g>
-          <g className="hero-cloud-2" opacity="0.78">
+          <g className="hero-cloud-2" opacity="0.8">
             <path fill={WHITE} d="M840 112 h170 a28 28 0 0 0 -12 -50 a42 42 0 0 0 -78 -14 a34 34 0 0 0 -62 20 a24 24 0 0 0 -18 44 z" />
+          </g>
+          <g className="hero-cloud-3" opacity="0.58">
+            <path fill={WHITE} d="M470 78 h124 a18 18 0 0 0 -8 -32 a28 28 0 0 0 -52 -10 a24 24 0 0 0 -46 14 a16 16 0 0 0 -18 28 z" />
           </g>
         </svg>
 
@@ -127,44 +133,62 @@ export default function Hero({
       <div className="relative z-10 flex h-full w-full items-start px-4 pt-20 sm:px-8 sm:pt-24 lg:px-14 lg:pt-28">
         <div
           ref={copyRef}
-          className="max-w-[min(92vw,32rem)] rounded-2xl border border-white/80 bg-white/75 p-4 shadow-[0_20px_50px_rgba(2,21,22,0.09)] backdrop-blur-md sm:rounded-3xl sm:p-6 lg:p-7"
+          className="glass-rim relative max-w-[min(92vw,32rem)] overflow-hidden rounded-2xl border border-white/80 bg-white/75 p-4 backdrop-blur-md sm:rounded-3xl sm:p-6 lg:p-7"
         >
-          <div className="hero-copy-item inline-flex items-center gap-2 rounded-full border border-[#0b4a4d]/15 bg-[#e6fbf8] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#052a2c] sm:px-3.5 sm:py-1.5 sm:text-xs">
-            <span className="h-2 w-2 rounded-full bg-[#0fa3a8]" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 rounded-full bg-[#8ff3e4]/35 blur-2xl"
+          />
+          <div className="hero-copy-item relative inline-flex items-center gap-2 rounded-full border border-[#0b4a4d]/15 bg-[#e6fbf8]/95 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#052a2c] sm:px-3.5 sm:py-1.5 sm:text-xs">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0fa3a8] opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0fa3a8]" />
+            </span>
             SMART GATE &amp; SOCIETY LIVING
           </div>
-          <h1 className="hero-copy-item mt-2.5 text-2xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[#021516] sm:mt-3.5 sm:text-4xl lg:text-5xl">
-            Seamless entry for <span className="text-[#0b4a4d]">every resident</span>.
+          <h1 className="hero-copy-item relative mt-2.5 text-2xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[#021516] sm:mt-3.5 sm:text-4xl lg:text-5xl">
+            Seamless entry for{" "}
+            <span className="bg-gradient-to-r from-[#0b4a4d] via-[#0fa3a8] to-[#0b4a4d] bg-clip-text text-transparent">
+              every resident
+            </span>
+            .
           </h1>
-          <p className="hero-copy-item mt-2 text-xs leading-relaxed text-[#052a2c]/90 sm:mt-3 sm:text-sm lg:text-base">
+          <p className="hero-copy-item relative mt-2 text-xs leading-relaxed text-[#052a2c]/90 sm:mt-3 sm:text-sm lg:text-base">
             From roadside arrival to smart barricade verification—
             <span className="rounded-md bg-[#e6fbf8] px-1.5 py-0.5 font-bold text-[#0b4a4d]">
               each &amp; every vehicle is automatically logged
             </span>{" "}
             with ANPR plate capture, entry timestamps, and visitor records in one place.
           </p>
-          <fieldset className="hero-copy-item mt-3.5 flex flex-wrap items-center gap-2 sm:mt-4 sm:gap-2.5">
+          <fieldset className="hero-copy-item relative mt-3.5 flex flex-wrap items-center gap-2 sm:mt-4 sm:gap-2.5">
             <legend className="sr-only">Select entry type</legend>
             {ENTRY_ROLES.map((role) => {
               const checked = selectedRole === role.id;
               return (
                 <label
                   key={role.id}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] sm:px-3.5 sm:text-sm ${
+                  className={`relative inline-flex cursor-pointer items-center gap-2 overflow-hidden rounded-full border px-3 py-1.5 text-xs font-semibold transition-[color,border-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] sm:px-3.5 sm:text-sm ${
                     checked
-                      ? "border-[#0b4a4d] bg-[#0b4a4d] text-white shadow-[0_6px_18px_rgba(11,74,77,0.28)]"
+                      ? "border-[#0b4a4d] text-white shadow-[0_8px_22px_rgba(11,74,77,0.32)]"
                       : "border-[#0b4a4d]/20 bg-[#e6fbf8]/85 text-[#052a2c] hover:-translate-y-0.5 hover:border-[#0b4a4d]/45 hover:bg-[#e6fbf8]"
                   }`}
                 >
+                  {checked && (
+                    <motion.span
+                      layoutId="hero-role-active-pill"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-r from-[#0b4a4d] to-[#0f5e62]"
+                    />
+                  )}
                   <input
                     type="radio"
                     name="entryRole"
                     value={role.id}
                     checked={checked}
                     onChange={() => handleRoleChange(role.id)}
-                    className="h-3.5 w-3.5 cursor-pointer accent-[#0fa3a8]"
+                    className="relative z-10 h-3.5 w-3.5 cursor-pointer accent-[#8ff3e4]"
                   />
-                  <span>{role.label}</span>
+                  <span className="relative z-10">{role.label}</span>
                 </label>
               );
             })}
@@ -184,11 +208,28 @@ export default function Hero({
             aria-hidden="true"
             className="pointer-events-none absolute right-3 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2 sm:right-5 sm:flex"
           >
-            <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-[#021516]/25 backdrop-blur-sm">
-              <div
-                className="w-full rounded-full bg-gradient-to-b from-[#0fa3a8] to-[#8ff3e4] transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{ height: `${Math.max(10, Math.round(scrollProgress * 100))}%` }}
-              />
+            <div className="flex flex-col items-center gap-2">
+              <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-[#021516]/25 backdrop-blur-sm">
+                <div
+                  className="w-full rounded-full bg-gradient-to-b from-[#0fa3a8] via-[#57dbd0] to-[#8ff3e4] shadow-[0_0_10px_rgba(143,243,228,0.65)] transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ height: `${Math.max(10, Math.round(scrollProgress * 100))}%` }}
+                />
+              </div>
+              <div className="flex flex-col items-center gap-1.5">
+                {Array.from({ length: totalStages }, (_, i) => {
+                  const active = heroComplete || heroStage >= i + 1;
+                  return (
+                    <span
+                      key={i}
+                      className={`h-1.5 w-1.5 rounded-full transition-all duration-300 ${
+                        active
+                          ? "scale-110 bg-[#8ff3e4] shadow-[0_0_8px_rgba(143,243,228,0.85)]"
+                          : "bg-[#021516]/30"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
             </div>
             <span className="rounded-full border border-[#0fa3a8]/30 bg-[#021516]/85 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#8ff3e4] tabular-nums shadow-sm backdrop-blur-md">
               {heroComplete ? "DONE" : `${Math.min(heroStage, totalStages)}/${totalStages}`}

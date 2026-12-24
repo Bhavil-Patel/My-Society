@@ -23,7 +23,13 @@ export const CameraPreview = forwardRef(function CameraPreview(
       className="pointer-events-none absolute inset-x-3 bottom-12 z-20 mx-auto w-[min(94vw,380px)] opacity-0 sm:inset-x-auto sm:right-4 sm:bottom-14 sm:mx-0 sm:w-[min(46vw,350px)] lg:inset-y-0 lg:right-6 lg:my-auto lg:h-fit lg:w-[min(32vw,390px)] xl:right-14"
       aria-live="polite"
     >
-      <div className="overflow-hidden rounded-2xl border border-[#0fa3a8]/45 bg-[#021516]/90 p-2.5 text-white shadow-[0_24px_60px_rgba(2,21,22,0.55)] backdrop-blur-xl sm:p-3.5">
+      <div
+        className={`glass-rim-dark overflow-hidden rounded-2xl border bg-[#021516]/90 p-2.5 text-white backdrop-blur-xl transition-[border-color,box-shadow] duration-500 sm:p-3.5 ${
+          isVerified
+            ? "border-[#8ff3e4]/75 shadow-[0_24px_60px_rgba(2,21,22,0.55),0_0_28px_rgba(143,243,228,0.28)]"
+            : "border-[#0fa3a8]/45"
+        }`}
+      >
         {/* Camera header */}
         <div className="mb-2 flex items-center justify-between text-[10px] font-semibold tracking-wider text-[#8ff3e4]/90 sm:mb-2.5 sm:text-[11px]">
           <div className="flex items-center gap-2">
@@ -62,12 +68,15 @@ export const CameraPreview = forwardRef(function CameraPreview(
             <span className="absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-[#8ff3e4]/70" />
           </div>
 
-          {/* OCR scan sweep line during plate recognition */}
+          {/* OCR scan sweep line with glow trail during plate recognition */}
           {phase === "plate" && (
             <div
-              className="pointer-events-none absolute inset-x-4 h-0.5 bg-gradient-to-r from-transparent via-[#8ff3e4] to-transparent shadow-[0_0_12px_#8ff3e4]"
+              className="pointer-events-none absolute inset-x-4"
               style={{ top: `${22 + scanProgress * 56}%` }}
-            />
+            >
+              <div className="h-6 -mt-3 bg-gradient-to-b from-transparent via-[#8ff3e4]/20 to-transparent" />
+              <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-gradient-to-r from-transparent via-[#8ff3e4] to-transparent shadow-[0_0_14px_#8ff3e4]" />
+            </div>
           )}
 
           {/* Top-left feed status pill */}

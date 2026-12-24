@@ -127,11 +127,14 @@ export default function LandingPage({
         @keyframes ia-char{to{opacity:1;transform:none;filter:none}}
         @keyframes ia-line{to{width:min(320px,60vw)}}
         @keyframes ia-fade{to{opacity:1}}
+        @keyframes ia-ring{0%{opacity:0;transform:scale(.55)}35%{opacity:.55}100%{opacity:0;transform:scale(1.65)}}
         @keyframes ia-wipe{to{clip-path:circle(0 at var(--ox,50%) var(--oy,50%))}}
         @keyframes ia-out{to{opacity:0}}
         .ia-root{clip-path:circle(150vmax at var(--ox,50%) var(--oy,50%))}
         .ia-root.is-wipe{animation:ia-wipe 1.2s cubic-bezier(.7,0,.2,1) forwards}
         .ia-root.is-wipe .ia-logo{animation:ia-out .4s .8s forwards}
+        .ia-ring{animation:ia-ring 2.6s cubic-bezier(.22,1,.36,1) infinite}
+        .ia-ring-delay{animation-delay:.9s}
         .ia-icon{opacity:0;transform:scale(.4) rotate(-12deg);animation:ia-icon 1.3s .3s cubic-bezier(.2,1.3,.4,1) forwards}
         .ia-char{opacity:0;transform:translateY(60%);filter:blur(8px);animation:ia-char .7s forwards;animation-delay:calc(1.3s + var(--c)*.06s)}
         .ia-line{width:0;animation:ia-line 1s 2.2s forwards}
@@ -147,7 +150,17 @@ export default function LandingPage({
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
         <div className="ia-logo relative text-center">
-          <img ref={iconRef} src={icon} alt={`${name} logo`} className="ia-icon mx-auto w-[clamp(96px,16vw,150px)] drop-shadow-[0_0_40px_rgba(15,163,168,.7)]" />
+          <div className="relative mx-auto flex w-[clamp(96px,16vw,150px)] items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="ia-ring pointer-events-none absolute inset-0 rounded-full border border-[#8ff3e4]/50"
+            />
+            <span
+              aria-hidden="true"
+              className="ia-ring ia-ring-delay pointer-events-none absolute inset-0 rounded-full border border-[#0fa3a8]/60"
+            />
+            <img ref={iconRef} src={icon} alt={`${name} logo`} className="ia-icon relative w-full drop-shadow-[0_0_40px_rgba(15,163,168,.7)]" />
+          </div>
 
           <div className="mt-[18px] flex justify-center text-[clamp(38px,8vw,76px)] font-extrabold tracking-[-0.03em]" aria-label={name}>
             {name.split("").map((ch, i) => (

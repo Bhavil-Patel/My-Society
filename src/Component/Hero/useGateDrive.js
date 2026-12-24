@@ -832,6 +832,8 @@ export function useGateDrive({
             const loop = { repeat: -1, yoyo: true, ease: "sine.inOut" };
             gsap.to(".hero-cloud-1", { x: 75, duration: 32, ...loop });
             gsap.to(".hero-cloud-2", { x: -65, duration: 38, ...loop });
+            gsap.to(".hero-cloud-3", { x: 52, duration: 44, ...loop });
+            gsap.to(".hero-sun-halo", { scale: 1.09, opacity: 0.92, duration: 6.5, ...loop });
             gsap.from(".hero-copy-item", {
                 y: 18,
                 opacity: 0,

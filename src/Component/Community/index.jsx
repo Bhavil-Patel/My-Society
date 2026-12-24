@@ -210,27 +210,57 @@ export default function Community() {
       id="community"
       className="relative scroll-mt-0 overflow-x-clip bg-[#021516] px-3 pt-20 pb-8 text-white sm:px-6 sm:pt-24 sm:pb-10 lg:px-10 lg:pt-24 lg:pb-10 xl:px-14"
     >
+      {/* Top gradient hairline divider */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#8ff3e4]/35 to-transparent"
+        aria-hidden="true"
+      />
+
+      {/* Subtle architectural dot grid fading out toward edges */}
+      <div
+        className="bg-dot-grid pointer-events-none absolute inset-0 opacity-40"
+        style={{
+          maskImage:
+            "radial-gradient(70% 55% at 50% 15%, black 0%, transparent 100%)",
+          WebkitMaskImage:
+            "radial-gradient(70% 55% at 50% 15%, black 0%, transparent 100%)",
+        }}
+        aria-hidden="true"
+      />
+
       {/* Subtle Ambient Teal Glow */}
       <div
-        className="pointer-events-none absolute top-0 left-1/2 h-[420px] w-[min(92vw,960px)] -translate-x-1/2 rounded-full opacity-25 blur-3xl"
+        className="animate-ambient-breathe pointer-events-none absolute top-0 left-1/2 h-[460px] w-[min(94vw,1000px)] rounded-full blur-3xl"
         style={{
           background:
-            "radial-gradient(circle, rgba(15,163,168,0.45) 0%, rgba(2,21,22,0) 72%)",
+            "radial-gradient(circle, rgba(15,163,168,0.5) 0%, rgba(143,243,228,0.12) 38%, rgba(2,21,22,0) 72%)",
         }}
         aria-hidden="true"
       />
 
       <div className="relative z-10 mx-auto max-w-6xl">
         {/* Section Header */}
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#8ff3e4]/25 bg-[#052a2c]/80 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-[#8ff3e4] uppercase">
-            <span className="h-2 w-2 rounded-full bg-[#0fa3a8]" />
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.35 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-3xl text-center"
+        >
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#8ff3e4]/25 bg-[#052a2c]/80 px-3.5 py-1.5 text-[11px] font-semibold tracking-wider text-[#8ff3e4] uppercase shadow-[0_0_20px_rgba(15,163,168,0.18)] backdrop-blur-sm">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#8ff3e4] opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0fa3a8]" />
+            </span>
             Community Experience
           </div>
 
           <h2 className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
             Everything your society needs,{" "}
-            <span className="text-[#8ff3e4]">connected live</span>.
+            <span className="bg-gradient-to-r from-[#8ff3e4] via-[#b8faf0] to-[#0fa3a8] bg-clip-text text-transparent">
+              connected live
+            </span>
+            .
           </h2>
 
           <div className="mt-3 flex min-h-[24px] items-center justify-center">
@@ -247,7 +277,7 @@ export default function Community() {
               </motion.p>
             </AnimatePresence>
           </div>
-        </div>
+        </motion.div>
 
         {/* Unified Scroll Track: Poll -> Notice -> HelpDesk -> Amenities */}
         <div ref={scrollTrackRef} className="relative mt-4 min-h-[760vh] sm:mt-6">
@@ -289,18 +319,23 @@ export default function Community() {
               })}
             </fieldset>
 
-            {/* Subtle step progress bar */}
+            {/* Subtle step progress bar with glowing tip & step readout */}
             <div
               aria-hidden="true"
-              className="mx-auto mb-3 h-1 w-40 overflow-hidden rounded-full bg-white/10 sm:mb-4 sm:w-52"
+              className="mx-auto mb-3 flex items-center justify-center gap-2.5 sm:mb-4"
             >
-              <motion.div
-                className="h-full origin-left rounded-full bg-gradient-to-r from-[#0fa3a8] to-[#8ff3e4]"
-                animate={{
-                  scaleX: Math.max(0.04, (seqIndex + 1) / SEQUENCE_STEPS.length),
-                }}
-                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              />
+              <div className="h-1 w-40 overflow-hidden rounded-full bg-white/10 sm:w-52">
+                <motion.div
+                  className="h-full origin-left rounded-full bg-gradient-to-r from-[#0fa3a8] via-[#5ce1d6] to-[#8ff3e4] shadow-[0_0_12px_rgba(143,243,228,0.55)]"
+                  animate={{
+                    scaleX: Math.max(0.04, (seqIndex + 1) / SEQUENCE_STEPS.length),
+                  }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </div>
+              <span className="rounded-full border border-white/10 bg-[#052326]/90 px-2 py-0.5 font-mono text-[10px] font-bold text-[#8ff3e4]/85 tabular-nums">
+                {seqIndex + 1}/{SEQUENCE_STEPS.length}
+              </span>
             </div>
 
             {/* Dynamic Result Based on Scroll / Selected Radio Button */}
