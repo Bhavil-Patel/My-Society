@@ -2,8 +2,9 @@
  * Parcel-delivery motorcycle and rider for HTML5 Canvas.
  * Same projection and units as Car3D.js / Guard3D.js (PITCH = 0.24):
  *   +x front, +y up (ground at 0), +z right side.
- * Every part is a polygon mesh in ONE depth-sorted list, so parts occlude each
- * other correctly at any yaw.
+ * The bike is a polygon mesh in ONE depth-sorted list. The rider is the
+ * character from Driving.fbx, posed on this bike and pre-rendered
+ * (rider-bike.webp in your public folder). No three.js needed.
  *
  * Optional state.boxLogo: a loaded image (your official brand artwork),
  * mapped onto the sides and rear of the carrier box.
@@ -11,6 +12,12 @@
 
 const PITCH = 0.24;
 const COS_P = Math.cos(PITCH), SIN_P = Math.sin(PITCH);
+
+// ---- rider sprite sheet (these numbers must match the bake) ----
+const CELL = 224, YAWS = 32, SPAN = 1.02, ORIGIN_Y = 0.86;
+const STEERS = [-0.4, -0.2, 0, 0.2, 0.4];
+const SHEET = typeof Image === "undefined" ? null : new Image();
+if (SHEET) SHEET.src = "/models/rider-bike.webp";
 
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -35,14 +42,6 @@ const M = {
   chrome: [186, 196, 204, 1, 40],
   gold: [178, 140, 66, 0.8, 30],
   orange: [255, 153, 0, 0.3, 16],
-  jacket: [0, 116, 136, 0.12, 8],
-  reflect: [214, 222, 224, 0.5, 12],
-  pants: [40, 49, 66, 0.06, 6],
-  boot: [28, 30, 34, 0.25, 12],
-  glove: [24, 26, 30, 0.2, 10],
-  skin: [186, 130, 100, 0.1, 8],
-  helmet: [36, 49, 64, 0.95, 48],
-  visor: [12, 22, 32, 1, 60],
   kraft: [190, 137, 84, 0.08, 6],
   lid: [36, 48, 63, 0.25, 14],
   white: [236, 240, 242, 0.2, 10],
@@ -58,11 +57,42 @@ function shade([r, g, b, ks, sh], n) {
   return `rgb(${c(r, 0.8)},${c(g, 1)},${c(b, 1.25)})`;
 }
 
+// Draws the pre-rendered rider over the finished bike
+function drawRider(ctx, { x, y, yaw, size, lean, steer, footDown }) {
+  if (!SHEET || !SHEET.complete || !SHEET.naturalWidth) return;
+  const cY = Math.cos(yaw), sY = Math.sin(yaw);
+  // screen position of a point on the bike's centre line, relative to (x, y)
+  const project = (ly, angle) => {
+    const h = 0.1 + (ly - 0.1) * Math.cos(angle), side = (ly - 0.1) * Math.sin(angle);
+    const k = (size * 5.2) / (5.2 - side * cY * 0.55);
+    return [side * sY * k, -(h * COS_P - side * cY * SIN_P) * k];
+  };
+  // lean the sprite with the bike
+  const pivot = project(0.1, 0), up = project(0.6, 0), tilted = project(0.6, lean);
+  const u = [up[0] - pivot[0], up[1] - pivot[1]], v = [tilted[0] - pivot[0], tilted[1] - pivot[1]];
+
+  const row = ((Math.round((yaw / (Math.PI * 2)) * YAWS) % YAWS) + YAWS) % YAWS;
+  let col = footDown > 0.75 ? 6 : footDown > 0.25 ? 5 : 0;
+  if (!col) STEERS.forEach((s, i) => { if (Math.abs(s - steer) < Math.abs(STEERS[col] - steer)) col = i; });
+  const w = SPAN * size;
+
+  ctx.save();
+  ctx.shadowBlur = 0;
+  ctx.translate(x + pivot[0], y + pivot[1]);
+  ctx.rotate(Math.atan2(v[1], v[0]) - Math.atan2(u[1], u[0]));
+  const k = Math.hypot(...v) / (Math.hypot(...u) || 1);
+  ctx.scale(k, k);
+  ctx.translate(-pivot[0], -pivot[1]);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(SHEET, col * CELL, row * CELL, CELL, CELL, -w / 2, -ORIGIN_Y * w, w, w);
+  ctx.restore();
+}
+
 export function drawBike3D(ctx, state) {
   const {
     x, y, yaw, scale = 1, wheelSpin = 0, brake = 0, indicator = 0,
-    steer = 0, roll = 0, headlights = 0, driver = true, boxLogo = null,
-    plateNumber = "MH 12 AZ 2048", footDown = 0, bagOpen = 0, parcelInBag = false,
+    steer = 0, roll = 0, headlights = 0, driver = true, helmet = true,
+    boxLogo = null, plateNumber = "MH 12 AZ 2048", footDown = 0, bagOpen = 0, parcelInBag = false,
   } = state;
 
   const size = 96 * scale;
@@ -138,9 +168,6 @@ export function drawBike3D(ctx, state) {
     skin(rings, mat);
   }
 
-  const ball = (c, r, mat) =>
-    tube([-1, -0.7, 0, 0.7, 1].map((k) => add(c, [0, k * r, 0])), [0.05, 0.72, 1, 0.72, 0.05].map((k) => k * r), mat, 10);
-
   // Rounded box
   function box([x0, x1, y0, y1, hz], mat, r = 0.018) {
     const ring = (yy, inset) => {
@@ -202,7 +229,7 @@ export function drawBike3D(ctx, state) {
     return turn([0.362, 0.47 + Math.sin(t) * 0.036, Math.cos(t) * 0.043]);
   });
   face(lens, M.white, turn([0.3, 0.47, 0]), { fill: headlights > 0.5 ? "#ffffff" : "#cfe8f4", glow: headlights > 0.5 ? 24 : 5, bias: 0.01 });
-  face([[0.33, 0.52, -0.047], [0.33, 0.52, 0.047], [0.27, 0.605, 0.034], [0.27, 0.605, -0.034]].map(turn), M.visor, null, { fill: "rgba(120,165,190,0.38)" });
+  face([[0.33, 0.52, -0.047], [0.33, 0.52, 0.047], [0.27, 0.605, 0.034], [0.27, 0.605, -0.034]].map(turn), M.white, null, { fill: "rgba(120,165,190,0.38)" });
 
   // ---- frame, engine, exhaust ----
   tube([[0.27, 0.5, 0], [0.16, 0.34, 0], [0.12, 0.2, 0], [-0.08, 0.19, 0], [-0.17, 0.35, 0], [-0.5, 0.38, 0]], 0.014, M.plastic, 6);
@@ -256,52 +283,6 @@ export function drawBike3D(ctx, state) {
   plate([-0.578, 0.285, -0.08], [-0.578, 0.285, 0.08], [-0.59, 0.215, 0.08], [-0.59, 0.215, -0.08], [0, 0.25, 0]);
   plate(...[[0.378, 0.425, 0.075], [0.378, 0.425, -0.075], [0.382, 0.38, -0.075], [0.382, 0.38, 0.075]].map(turn), turn([0.3, 0.4, 0]));
 
-  // ---- rider ----
-  if (driver) {
-    const rt = (p, r, mat, seg = 10) => tube(p, r, mat, seg);
-    for (const s of [-1, 1]) {
-      const fd = s === -1 ? Math.min(1, Math.max(0, footDown)) : 0;
-      const hip = [-0.13, 0.425, s * 0.055];
-      const knee = [0.075 - fd * 0.06, 0.37 - fd * 0.07, s * (0.115 + fd * 0.055)];
-      const ankle = [0.035 - fd * 0.04, 0.21 - fd * 0.145, s * (0.115 + fd * 0.075)];
-      const soleY = 0.182 - fd * 0.145;
-      const soleZ = s * (0.115 + fd * 0.075);
-      rt([hip, mean([hip, knee]), knee], [0.048, 0.042, 0.033], M.pants);
-      ball(knee, 0.033, M.pants);
-      rt([knee, mean([knee, ankle]), ankle], [0.031, 0.031, 0.022], M.pants);
-      rt([ankle, [0.03 - fd * 0.04, soleY, soleZ]], [0.025, 0.027], M.boot);
-      rt([[0.005 - fd * 0.04, soleY + 0.008, soleZ], [0.055 - fd * 0.04, soleY + 0.006, soleZ + s * 0.003], [0.098 - fd * 0.04, soleY, soleZ + s * 0.003]], [[0.026, 0.022], [0.027, 0.018], [0.02, 0.012]], M.boot);
-
-      const sh = [-0.04, 0.59, s * 0.088], el = [0.085, 0.515, s * 0.14];
-      const hand = turn([0.24, 0.548, s * 0.162]);
-      ball(sh, 0.036, M.jacket);
-      rt([sh, mean([sh, el]), el], [0.033, 0.029, 0.024], M.jacket);
-      ball(el, 0.025, M.jacket);
-      rt([el, mean([el, hand]), hand], [0.025, 0.022, 0.015], M.jacket);
-      ball(hand, 0.021, M.glove);
-    }
-    // torso: jacket, hi-vis vest, reflective band
-    const spine = [[-0.135, 0.41, 0], [-0.11, 0.465, 0], [-0.085, 0.52, 0], [-0.055, 0.575, 0], [-0.035, 0.615, 0]];
-    rt(spine.slice(0, 2), [[0.068, 0.05], [0.064, 0.047]], M.jacket, 16);
-    rt(spine.slice(1, 4), [[0.069, 0.052], [0.084, 0.058], [0.093, 0.056]], M.orange, 16);
-    rt(spine.slice(3), [[0.09, 0.053], [0.045, 0.032]], M.jacket, 16);
-    rt([[-0.0935, 0.502, 0], [-0.0873, 0.515, 0]], [[0.085, 0.061], [0.087, 0.062]], M.reflect, 16);
-    rt([spine[4], [-0.015, 0.65, 0]], 0.024, M.skin);
-    // full-face helmet
-    const C = [0.005, 0.7, 0];
-    const lv = [-1, -0.75, -0.35, 0.1, 0.55, 0.85, 1];
-    rt(lv.map((k) => add(C, [-0.006 * k, k * 0.064, 0])),
-      lv.map((k) => { const r = Math.sqrt(1.04 - k * k * 0.98); return [0.061 * r, 0.068 * r]; }), M.helmet, 18);
-    // visor wraps the front of the shell
-    const band = (h, grow) => Array.from({ length: 9 }, (_, i) => {
-      const t = -1.15 + (i / 8) * 2.3;
-      return add(C, [Math.cos(t) * 0.069 * grow, h, Math.sin(t) * 0.062 * grow]);
-    });
-    const top = band(0.022, 0.99), low = band(-0.018, 1.02);
-    for (let i = 0; i < 8; i++) face([top[i], top[i + 1], low[i + 1], low[i]], M.visor, C, { bias: 0.012 });
-    rt([[-0.05, 0.74, 0], [-0.005, 0.767, 0], [0.04, 0.745, 0]], 0.006, M.orange, 6);
-  }
-
   // ---- carrier rack and box ----
   for (const s of [-1, 1]) tube([[-0.58, 0.395, s * 0.09], [-0.34, 0.395, s * 0.09], [-0.28, 0.34, s * 0.06]], 0.008, M.plastic, 6);
   box([-0.62, -0.29, 0.405, 0.615, 0.125], M.kraft);
@@ -347,7 +328,7 @@ export function drawBike3D(ctx, state) {
   decal([-0.335, hi, -0.127], [-0.575, hi, -0.127], [-0.575, lo, -0.127], [-0.335, lo, -0.127], IN);
   decal([-0.622, hi, -0.09], [-0.622, hi, 0.09], [-0.622, lo, 0.09], [-0.622, lo, -0.09], IN);
 
-  // ---- paint: shadow, then everything back to front ----
+  // ---- paint: shadow, then everything back to front, then the rider ----
   ctx.save();
   ctx.lineJoin = "round";
   const flat = ([px, pz]) => screen([px * cY + pz * sY, 0.002, -px * sY + pz * cY]);
@@ -397,5 +378,259 @@ export function drawBike3D(ctx, state) {
       ctx.restore();
     }
   }
+  if (driver) {
+    drawRider(ctx, { x, y, yaw, size, lean, steer, footDown });
+    if (helmet) drawHelmet();
+  }
   ctx.restore();
+
+  // Draws a smooth, glossy 3D-oriented full-face motorcycle helmet
+  function drawHelmet() {
+    const H = [-0.01, 0.742, 0];
+    const rx = 0.106, ry = 0.095, rz = 0.088;
+
+    const wH = world(H);
+    const [cx, cy] = screen(wH);
+    const perspH = 5.2 / (5.2 - wH[2] * 0.55);
+    const px = size * perspH;
+
+    const frontW = norm(sub(world(add(H, [1, 0, 0])), wH));
+    const rightW = norm(sub(world(add(H, [0, 0, 1])), wH));
+
+    // How directly the helmet faces toward (+) or away from (-) the camera
+    const fw = dot(frontW, VIEW);
+    // Direction the front of the helmet points on screen (+1 right, -1 left)
+    const dirX = frontW[0] >= 0 ? 1 : -1;
+    const sideAmt = Math.sqrt(Math.max(0, 1 - fw * fw));
+
+    // Smoothly tilted 2D frame aligned with the bike's lean on screen
+    const upScreen = sub(screen(world(add(H, [0, 0.2, 0]))), [cx, cy]);
+    const tilt = Math.atan2(upScreen[0], -upScreen[1]);
+
+    const hw = Math.hypot(rx * sideAmt, rz * fw) * px;
+    const hh = ry * px;
+
+    // Project a point on the helmet's 3D ellipsoid directly into local tilted coords
+    const ptLocal = (theta, phi, scaleR = 1) => {
+      const sp = Math.sin(phi), cp = Math.cos(phi);
+      const local = [
+        H[0] + Math.cos(theta) * sp * rx * scaleR,
+        H[1] + cp * ry * scaleR,
+        H[2] + Math.sin(theta) * sp * rz * scaleR,
+      ];
+      const [sx, sy] = screen(world(local));
+      const dx = sx - cx, dy = sy - cy;
+      const cT = Math.cos(-tilt), sT = Math.sin(-tilt);
+      return [dx * cT - dy * sT, dx * sT + dy * cT];
+    };
+
+    // Build a smooth organic full-face helmet silhouette path (no polygon facets)
+    const buildShellPath = () => {
+      const chinExt = sideAmt * 0.19 * hw * dirX;
+      const napeExt = sideAmt * 0.08 * hw * dirX;
+      const pts = [];
+      const N = 48;
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2; // 0 = right, PI/2 = bottom, PI = left, 3PI/2 = top
+        const ca = Math.cos(a), sa = Math.sin(a);
+        let x0 = ca * hw;
+        let y0 = sa * hh;
+
+        // Slightly broader upper-mid temples, gently tucked neck skirt
+        if (sa > 0.15) {
+          const t = (sa - 0.15) / 0.85;
+          x0 *= 1 - t * 0.14;
+          y0 *= 1 - t * 0.05;
+        }
+        // Subtle front chin-guard projection when seen from side / 3-4
+        if (sideAmt > 0.05 && sa > -0.05 && ca * dirX > 0.1) {
+          const f = Math.min(1, (ca * dirX - 0.1) / 0.9) * Math.sin(Math.min(1, (sa + 0.05) / 1.05) * Math.PI * 0.85);
+          x0 += chinExt * f;
+          y0 += Math.abs(chinExt) * 0.18 * f;
+        }
+        // Subtle rounded aerodynamic rear tail when seen from side / 3-4
+        if (sideAmt > 0.05 && ca * dirX < -0.2 && sa < 0.55) {
+          const b = Math.min(1, (-ca * dirX - 0.2) / 0.8) * Math.max(0, 1 - Math.abs(sa - 0.05) / 0.65);
+          x0 -= napeExt * b;
+        }
+        pts.push([x0, y0]);
+      }
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+    };
+
+    // Light direction in local screen space for realistic glossy shading
+    const lightX = clamp(dot(KEY, [1, 0, 0]) * 0.55, -0.45, 0.45) * hw;
+    const lightY = -0.38 * hh;
+
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.translate(cx, cy);
+    ctx.rotate(tilt);
+
+    // 1. Base painted shell (smooth clearcoated deep navy matching the bike)
+    buildShellPath();
+    const shellGrad = ctx.createRadialGradient(
+      lightX, lightY, hw * 0.06,
+      0, hh * 0.08, Math.max(hw, hh) * 1.18
+    );
+    shellGrad.addColorStop(0, "#4c6d92");
+    shellGrad.addColorStop(0.28, "#294668");
+    shellGrad.addColorStop(0.65, "#192d46");
+    shellGrad.addColorStop(1, "#0b1420");
+    ctx.fillStyle = shellGrad;
+    ctx.fill();
+
+    // Clip all surface details tightly inside the smooth shell silhouette
+    ctx.save();
+    buildShellPath();
+    ctx.clip();
+
+    // 2. Subtle cool rim light along the outer edge for 3D depth
+    buildShellPath();
+    ctx.strokeStyle = "rgba(150,195,230,0.22)";
+    ctx.lineWidth = Math.max(1.2, hw * 0.12);
+    ctx.stroke();
+
+    // 3. Visor + front face details (visible from front, 3/4, and side)
+    if (fw > -0.38) {
+      const phiTop = Math.PI * 0.30;
+      const phiBot = Math.PI * 0.62;
+      const tSpan = Math.PI * 0.46; // wraps ~165 deg across front
+      const visorPts = [];
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const th = -tSpan + (i / steps) * (tSpan * 2);
+        visorPts.push(ptLocal(th, phiTop, 1.02));
+      }
+      for (let i = steps; i >= 0; i--) {
+        const th = -tSpan + (i / steps) * (tSpan * 2);
+        visorPts.push(ptLocal(th, phiBot, 1.02));
+      }
+
+      // Dark tinted polycarbonate visor
+      ctx.beginPath();
+      visorPts.forEach(([vx, vy], i) => (i ? ctx.lineTo(vx, vy) : ctx.moveTo(vx, vy)));
+      ctx.closePath();
+      const vGrad = ctx.createLinearGradient(0, -hh * 0.4, 0, hh * 0.45);
+      vGrad.addColorStop(0, "#101b27");
+      vGrad.addColorStop(0.32, "#243b54");
+      vGrad.addColorStop(0.55, "#0d1620");
+      vGrad.addColorStop(1, "#05090e");
+      ctx.fillStyle = vGrad;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(5,9,14,0.85)";
+      ctx.lineWidth = Math.max(0.8, hw * 0.045);
+      ctx.stroke();
+
+      // Glossy diagonal reflection streak across the visor
+      ctx.save();
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(lightX * 0.6, -hh * 0.14, hw * 0.52, hh * 0.13, -0.25, 0, Math.PI * 2);
+      const sheen = ctx.createLinearGradient(0, -hh * 0.28, 0, hh * 0.02);
+      sheen.addColorStop(0, "rgba(210,238,255,0.52)");
+      sheen.addColorStop(1, "rgba(210,238,255,0)");
+      ctx.fillStyle = sheen;
+      ctx.fill();
+      ctx.restore();
+
+      // Chin air vent slot below visor
+      const vent = ptLocal(0, Math.PI * 0.78, 1.03);
+      ctx.fillStyle = "rgba(6,10,16,0.75)";
+      ctx.beginPath();
+      ctx.ellipse(vent[0], vent[1], hw * 0.2 * Math.max(0.35, Math.abs(fw)), hh * 0.055, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Round metallic visor pivot buttons on visible side(s)
+      for (const s of [-1, 1]) {
+        const sideDot = dot(s > 0 ? rightW : mul(rightW, -1), VIEW);
+        if (sideDot < 0.1) continue;
+        const [bx, by] = ptLocal(s * tSpan * 1.02, (phiTop + phiBot) * 0.5, 1.01);
+        ctx.beginPath();
+        ctx.arc(bx, by, Math.max(1.2, hw * 0.1), 0, Math.PI * 2);
+        ctx.fillStyle = "#16202c";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(180,200,218,0.65)";
+        ctx.lineWidth = Math.max(0.6, hw * 0.028);
+        ctx.stroke();
+      }
+    }
+
+    // 4. Rear helmet details (clearly visible from behind and rear 3/4)
+    if (fw < 0.35) {
+      const rearVis = clamp((0.35 - fw) / 0.65, 0, 1);
+
+      // Subtle sleek aerodynamic ridge / spoiler curve across mid-back
+      const spPts = [];
+      for (let i = -6; i <= 6; i++) {
+        const th = Math.PI + (i / 6) * 0.85;
+        spPts.push(ptLocal(th, Math.PI * 0.44, 1.02));
+      }
+      ctx.beginPath();
+      spPts.forEach(([sx, sy], i) => (i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy)));
+      ctx.strokeStyle = `rgba(145,180,215,${0.26 * rearVis})`;
+      ctx.lineWidth = Math.max(0.9, hh * 0.055);
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // Thin high-vis orange/red safety reflective arc above neck trim
+      const refPts = [];
+      for (let i = -5; i <= 5; i++) {
+        const th = Math.PI + (i / 5) * 0.62;
+        refPts.push(ptLocal(th, Math.PI * 0.72, 1.01));
+      }
+      ctx.beginPath();
+      refPts.forEach(([rxp, ryp], i) => (i ? ctx.lineTo(rxp, ryp) : ctx.moveTo(rxp, ryp)));
+      ctx.strokeStyle = `rgba(255,130,30,${0.88 * rearVis})`;
+      ctx.lineWidth = Math.max(1.4, hh * 0.085);
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // Pair of subtle dark crown air-vent pods
+      for (const s of [-1, 1]) {
+        const [vx, vy] = ptLocal(Math.PI + s * 0.48, Math.PI * 0.24, 1.01);
+        ctx.beginPath();
+        ctx.ellipse(vx, vy, hw * 0.1, hh * 0.045, s * 0.25, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(10,16,24,${0.55 * rearVis})`;
+        ctx.fill();
+      }
+    }
+
+    // 5. Lower rubber neck trim / comfort collar hugging the shoulders
+    ctx.beginPath();
+    ctx.ellipse(0, hh * 0.99, hw * 0.96, hh * 0.22, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#11161d";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(70,92,115,0.4)";
+    ctx.lineWidth = Math.max(0.6, hh * 0.03);
+    ctx.stroke();
+
+    // 6. Crisp glossy clearcoat crown highlight (makes it unmistakably a hard helmet shell)
+    ctx.beginPath();
+    ctx.ellipse(lightX * 0.65, -hh * 0.56, hw * 0.48, hh * 0.19, -0.18, 0, Math.PI * 2);
+    const gloss = ctx.createRadialGradient(
+      lightX * 0.65, -hh * 0.58, 0,
+      lightX * 0.65, -hh * 0.56, hw * 0.5
+    );
+    gloss.addColorStop(0, "rgba(255,255,255,0.52)");
+    gloss.addColorStop(0.55, "rgba(210,235,255,0.16)");
+    gloss.addColorStop(1, "rgba(210,235,255,0)");
+    ctx.fillStyle = gloss;
+    ctx.fill();
+
+    ctx.restore(); // end shell clip
+
+    // Subtle crisp outer contour line for separation against light backgrounds
+    buildShellPath();
+    ctx.strokeStyle = "rgba(8,14,22,0.55)";
+    ctx.lineWidth = Math.max(0.7, hw * 0.035);
+    ctx.stroke();
+
+    ctx.restore();
+  }
 }
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

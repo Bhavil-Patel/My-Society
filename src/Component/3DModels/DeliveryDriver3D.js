@@ -6,7 +6,7 @@ const CW = 192, CH = 256;
 const WALK_FRAMES = 16, IDLE = 16, REACH = 17, GIVE = 18;
 
 const load = (name) => { if (typeof Image === "undefined") return null; const i = new Image(); i.src = BASE + name; return i; };
-const EMPTY = load("/models/delivery-sheet.webp"), CARRY = load("/models/delivery-carry.webp");
+const EMPTY = load("models/delivery-sheet.webp"), CARRY = load("models/delivery-carry.webp");
 const wrap = (n, m) => ((n % m) + m) % m;
 
 /**
