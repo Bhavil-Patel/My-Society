@@ -9,6 +9,21 @@ import Hero from './Component/Hero/Hero';
 import Community from './Component/Community';
 import Customization from './Component/Customization';
 import { setStepScrollLockBypass } from './Component/Community/useStepScrollLock';
+import { loadCar3D } from './Component/3DModels/Car3D';
+import { preloadResidentMan3D } from './Component/3DModels/ResidentMan3D';
+
+const PRELOAD_SPRITES = [
+  '/models/rider-bike.webp',
+  '/models/driver-sheet.webp',
+  '/models/delivery-sheet.webp',
+  '/models/delivery-carry.webp',
+  '/models/guard-walk.webp',
+  '/models/guard-actions.webp',
+];
+
+const CAR_MODEL_URL = '/models/mercedes-benz_sls_amg_coupe_black_series.glb';
+const RESIDENT_MODEL_URL = '/models/Male Sitting Pose.fbx';
+const LOAD_SAFETY_TIMEOUT_MS = 12000;
 
 function ScrollProgressBar() {
   const { scrollYProgress } = useScroll();
@@ -46,9 +61,18 @@ function App() {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, []);
 
-  // Wait for window load, fonts, and all section images before revealing the hero
+  // Wait for window load, fonts, DOM images, 3D models, and sprite sheets before revealing the hero
   useEffect(() => {
     let cancelled = false;
+    let settled = false;
+
+    const finishLoading = () => {
+      if (cancelled || settled) return;
+      settled = true;
+      setSectionsLoaded(true);
+    };
+
+    const safetyTimer = setTimeout(finishLoading, LOAD_SAFETY_TIMEOUT_MS);
 
     const waitForWindowLoad = () =>
       new Promise((resolve) => {
@@ -59,8 +83,12 @@ function App() {
         window.addEventListener('load', resolve, { once: true });
       });
 
+    const waitForFonts = () =>
+      document.fonts?.ready ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+
     const waitForImages = () => {
       const images = Array.from(document.querySelectorAll('img'));
+      if (!images.length) return Promise.resolve();
       return Promise.all(
         images.map((img) => {
           if (img.complete) return Promise.resolve();
@@ -72,25 +100,87 @@ function App() {
       );
     };
 
-    const waitForFonts = () =>
-      document.fonts?.ready ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+    // Download sprite sheets cleanly without forcing synchronous multi-MB main-thread decode during intro
+    const preloadSprites = () =>
+      Promise.all(
+        PRELOAD_SPRITES.map(
+          (src) =>
+            new Promise((resolve) => {
+              const img = new Image();
+              img.onload = resolve;
+              img.onerror = resolve;
+              img.src = src;
+              if (img.complete) resolve();
+            })
+        )
+      );
+
+    // Warm the HTTP cache for the 6.8 MB FBX on the network thread with ZERO main-thread JS parsing stall
+    const prefetchResidentModel = () =>
+      fetch(RESIDENT_MODEL_URL, { cache: 'force-cache' })
+        .then((res) => (res.ok ? res.blob() : null))
+        .catch(() => null);
+
+    const preloadCarModel = () => loadCar3D(CAR_MODEL_URL).catch(() => {});
 
     const waitForPaint = () =>
       new Promise((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(resolve));
       });
 
-    Promise.all([waitForWindowLoad(), waitForFonts()])
-      .then(() => waitForImages())
-      .then(() => waitForPaint())
-      .then(() => {
-        if (!cancelled) setSectionsLoaded(true);
-      });
+    const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    const startLoading = async () => {
+      await waitMs(160);
+      if (cancelled) return;
+
+      await Promise.all([
+        waitForWindowLoad(),
+        waitForFonts(),
+        preloadSprites(),
+        prefetchResidentModel(),
+        preloadCarModel(),
+      ]);
+      if (cancelled) return;
+
+      await waitForImages();
+      await waitForPaint();
+      if (cancelled) return;
+
+      clearTimeout(safetyTimer);
+      finishLoading();
+    };
+
+    startLoading();
 
     return () => {
       cancelled = true;
+      clearTimeout(safetyTimer);
     };
   }, []);
+
+  // Parse the already-cached 6.8 MB resident FBX during idle time after the intro finishes
+  useEffect(() => {
+    if (!introDone) return;
+    let cancelled = false;
+    const kickOff = () => {
+      if (!cancelled) {
+        preloadResidentMan3D(RESIDENT_MODEL_URL).catch(() => {});
+      }
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(kickOff, { timeout: 2000 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = setTimeout(kickOff, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [introDone]);
 
   const clearPendingJump = () => {
     jumpTokenRef.current += 1;
@@ -301,7 +391,7 @@ function App() {
         <Strip />
         <LandingPage
           wipeOffsetY={12}
-          wipeAt={2500}
+          minDuration={1600}
           ready={sectionsLoaded}
           onComplete={() => setIntroDone(true)}
         />

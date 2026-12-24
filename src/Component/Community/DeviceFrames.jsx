@@ -7,22 +7,37 @@ const MONITOR_NATIVE_H = 380;
 const PHONE_NATIVE_W = 292;
 const PHONE_NATIVE_H = 593;
 
+function getViewportSize() {
+  if (typeof window === "undefined") {
+    return { vw: 1280, vh: 800 };
+  }
+  const vv = window.visualViewport;
+  return {
+    vw: Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth),
+    vh: Math.round(vv ? Math.min(window.innerHeight, vv.height) : window.innerHeight),
+  };
+}
+
 function useDeviceScales() {
-  const [size, setSize] = useState(() => ({
-    vw: typeof window !== "undefined" ? window.innerWidth : 1280,
-    vh: typeof window !== "undefined" ? window.innerHeight : 800,
-  }));
+  const [size, setSize] = useState(getViewportSize);
 
   useEffect(() => {
     const update = () => {
-      setSize({ vw: window.innerWidth, vh: window.innerHeight });
+      setSize(getViewportSize());
     };
     update();
     window.addEventListener("resize", update);
     window.addEventListener("orientationchange", update);
+    const vv = window.visualViewport;
+    if (vv) {
+      vv.addEventListener("resize", update);
+    }
     return () => {
       window.removeEventListener("resize", update);
       window.removeEventListener("orientationchange", update);
+      if (vv) {
+        vv.removeEventListener("resize", update);
+      }
     };
   }, []);
 
@@ -30,12 +45,18 @@ function useDeviceScales() {
     return { isCompact: false, monitorScale: 1, phoneScale: 1 };
   }
 
-  // Reserve space for fixed Navbar (~80px), bottom Strip (~46px), and gap + status bar (~54px)
-  const usableH = Math.max(360, size.vh - 180);
+  // Reserve vertical space for:
+  // - Sticky top offset (78px) + top/bottom padding (~16px)
+  // - Radio pill tabs (~84px when wrapped into 2 rows on <640px, ~50px single row on sm/md)
+  // - Step progress bar + margin (~32px mobile, ~36px sm/md)
+  // - Grid gap between phone & monitor (~12px mobile, ~20px sm/md)
+  // - Fixed bottom Strip (~36px) + breathing room (~22px)
+  const reservedH = size.vw < 640 ? 280 : 254;
+  const usableH = Math.max(300, size.vh - reservedH);
   const usableW = Math.max(260, size.vw - 24);
 
-  // Computer monitor gets up to 43% of usable height
-  const maxMonitorH = usableH * 0.43;
+  // Computer monitor gets up to 44% of usable height so it's always fully visible
+  const maxMonitorH = usableH * 0.44;
   const monitorScale = Math.min(
     1,
     usableW / MONITOR_NATIVE_W,
@@ -44,7 +65,7 @@ function useDeviceScales() {
   const renderedMonitorH = MONITOR_NATIVE_H * monitorScale;
 
   // Mobile phone fills the remaining vertical space cleanly
-  const maxPhoneH = Math.max(200, usableH - renderedMonitorH);
+  const maxPhoneH = Math.max(160, usableH - renderedMonitorH);
   const phoneScale = Math.min(
     1,
     usableW / PHONE_NATIVE_W,
