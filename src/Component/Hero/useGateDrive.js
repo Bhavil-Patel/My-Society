@@ -2413,7 +2413,9 @@ export function useGateDrive({
                 setScrolledPastHero(false);
                 markHeroComplete(false);
                 reportProgress(0, 0);
-                if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "auto" });
+                if (window.scrollY > 0) {
+                    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+                }
                 observer?.enable();
                 if (typeof nextRole === "string") {
                     roleRef.current = nextRole;

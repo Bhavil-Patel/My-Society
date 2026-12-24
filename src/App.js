@@ -33,14 +33,17 @@ function App() {
   const [introDone, setIntroDone] = useState(false);
   const [navUnlockTrigger, setNavUnlockTrigger] = useState(0);
   const [customizationJumpTrigger, setCustomizationJumpTrigger] = useState(0);
+  const [smartGateResetTrigger, setSmartGateResetTrigger] = useState(0);
   const [restartTrigger, setRestartTrigger] = useState(0);
   const bypassCleanupRef = useRef(null);
+  const jumpTokenRef = useRef(0);
+  const deferredJumpTimerRef = useRef(null);
 
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, []);
 
   // Wait for window load, fonts, and all section images before revealing the hero
@@ -89,21 +92,122 @@ function App() {
     };
   }, []);
 
+  const clearPendingJump = () => {
+    jumpTokenRef.current += 1;
+    if (deferredJumpTimerRef.current) {
+      clearTimeout(deferredJumpTimerRef.current);
+      deferredJumpTimerRef.current = null;
+    }
+    const mainEl = document.querySelector('main');
+    if (mainEl) {
+      mainEl.getAnimations?.().forEach((anim) => anim.cancel());
+      mainEl.style.willChange = '';
+      mainEl.style.opacity = '';
+    }
+  };
+
+  const runSmoothJump = (performJump, afterJump) => {
+    clearPendingJump();
+    const token = jumpTokenRef.current;
+    const mainEl = document.querySelector('main');
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!mainEl || reduce || typeof mainEl.animate !== 'function') {
+      performJump();
+      afterJump?.();
+      return;
+    }
+
+    mainEl.style.willChange = 'opacity';
+    const fadeOut = mainEl.animate([{ opacity: 1 }, { opacity: 0.2 }], {
+      duration: 130,
+      easing: 'cubic-bezier(0.4, 0, 1, 1)',
+      fill: 'forwards',
+    });
+
+    fadeOut.onfinish = () => {
+      if (jumpTokenRef.current !== token) return;
+      performJump();
+      requestAnimationFrame(() => {
+        if (jumpTokenRef.current !== token) return;
+        const fadeIn = mainEl.animate([{ opacity: 0.2 }, { opacity: 1 }], {
+          duration: 240,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards',
+        });
+        fadeIn.onfinish = () => {
+          if (jumpTokenRef.current !== token) return;
+          mainEl.style.willChange = '';
+          mainEl.getAnimations?.().forEach((anim) => anim.cancel());
+        };
+        deferredJumpTimerRef.current = setTimeout(() => {
+          deferredJumpTimerRef.current = null;
+          if (jumpTokenRef.current !== token) return;
+          afterJump?.();
+        }, 60);
+      });
+    };
+  };
+
   const handleNavigate = (id, href) => {
-    if (id === 'community' || id === 'customization') {
+    if (id === 'customization') {
+      if (bypassCleanupRef.current) {
+        bypassCleanupRef.current();
+        bypassCleanupRef.current = null;
+      }
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       document.body.style.overscrollBehavior = '';
       setStepScrollLockBypass(true);
       setNavUnlockTrigger((n) => n + 1);
-      if (id === 'customization') {
+
+      const targetEl = document.querySelector(href);
+      const jumpToCustomization = () => {
+        if (!targetEl) return;
+        const rect = targetEl.getBoundingClientRect();
+        const destY = Math.max(0, window.scrollY + rect.top);
+        window.scrollTo({ top: destY, left: 0, behavior: 'instant' });
+      };
+
+      const clearBypass = () => {
+        setStepScrollLockBypass(false);
+        clearTimeout(fallbackTimer);
+        if (bypassCleanupRef.current === clearBypass) {
+          bypassCleanupRef.current = null;
+        }
+      };
+      const fallbackTimer = setTimeout(clearBypass, 800);
+      bypassCleanupRef.current = clearBypass;
+
+      runSmoothJump(jumpToCustomization, () => {
         setCustomizationJumpTrigger((n) => n + 1);
-      }
+        requestAnimationFrame(clearBypass);
+      });
+      return;
+    }
+
+    if (id === 'community') {
+      clearPendingJump();
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      document.body.style.overscrollBehavior = '';
+      setStepScrollLockBypass(true);
+      setNavUnlockTrigger((n) => n + 1);
 
       if (bypassCleanupRef.current) {
         bypassCleanupRef.current();
         bypassCleanupRef.current = null;
       }
+
+      const targetEl = document.querySelector(href);
+      const isAtTarget = () => {
+        if (!targetEl) return true;
+        const rect = targetEl.getBoundingClientRect();
+        const atBottom =
+          window.innerHeight + window.scrollY >=
+          document.documentElement.scrollHeight - 4;
+        return Math.abs(rect.top) <= 120 || atBottom;
+      };
 
       const clearBypass = () => {
         setStepScrollLockBypass(false);
@@ -113,22 +217,52 @@ function App() {
           bypassCleanupRef.current = null;
         }
       };
-      const onScrollEnd = () => clearBypass();
-      const fallbackTimer = setTimeout(clearBypass, 1400);
-      window.addEventListener('scrollend', onScrollEnd, { once: true });
+      const onScrollEnd = () => {
+        if (isAtTarget()) {
+          clearBypass();
+        }
+      };
+      const fallbackTimer = setTimeout(clearBypass, 4500);
+      window.addEventListener('scrollend', onScrollEnd);
       bypassCleanupRef.current = clearBypass;
 
       requestAnimationFrame(() => {
-        document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        targetEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       return;
     }
+
     if (id === 'top' || id === 'smart-gate') {
       if (bypassCleanupRef.current) {
         bypassCleanupRef.current();
+        bypassCleanupRef.current = null;
       }
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      setRestartTrigger((n) => n + 1);
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      document.body.style.overscrollBehavior = '';
+      setStepScrollLockBypass(true);
+      setNavUnlockTrigger((n) => n + 1);
+
+      const clearBypass = () => {
+        setStepScrollLockBypass(false);
+        clearTimeout(fallbackTimer);
+        if (bypassCleanupRef.current === clearBypass) {
+          bypassCleanupRef.current = null;
+        }
+      };
+      const fallbackTimer = setTimeout(clearBypass, 800);
+      bypassCleanupRef.current = clearBypass;
+
+      runSmoothJump(
+        () => {
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+          setRestartTrigger((n) => n + 1);
+        },
+        () => {
+          setSmartGateResetTrigger((n) => n + 1);
+          requestAnimationFrame(clearBypass);
+        }
+      );
       return;
     }
     document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -136,6 +270,7 @@ function App() {
 
   useEffect(() => {
     return () => {
+      clearPendingJump();
       if (bypassCleanupRef.current) {
         bypassCleanupRef.current();
       }
@@ -155,7 +290,11 @@ function App() {
             customizationJumpTrigger={customizationJumpTrigger}
             restartTrigger={restartTrigger}
           />
-          <Community />
+          <Community
+            navUnlockTrigger={navUnlockTrigger}
+            customizationJumpTrigger={customizationJumpTrigger}
+            smartGateResetTrigger={smartGateResetTrigger}
+          />
           <Customization />
         </main>
         <WhatsAppFloat />

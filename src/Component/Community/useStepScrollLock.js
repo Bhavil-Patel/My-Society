@@ -17,6 +17,10 @@ export function setStepScrollLockBypass(bypass) {
   stepScrollLockBypass = Boolean(bypass);
 }
 
+export function isStepScrollLockBypassed() {
+  return stepScrollLockBypass;
+}
+
 /**
  * Prevents wheel, touch, keyboard, and scrollbar advance scrolling
  * while the current step animation (`isAnimatingRef.current`) is running.
@@ -54,7 +58,11 @@ export function useStepScrollLock(isAnimatingRef, lockedScrollYRef) {
         typeof lockedScrollYRef?.current === "number" &&
         Math.abs(window.scrollY - lockedScrollYRef.current) > 1
       ) {
-        window.scrollTo(0, lockedScrollYRef.current);
+        window.scrollTo({
+          top: lockedScrollYRef.current,
+          left: 0,
+          behavior: "instant",
+        });
       }
     };
 

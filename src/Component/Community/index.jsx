@@ -5,7 +5,7 @@ import { PollSection } from "./PollSection";
 import { NoticeSection } from "./NoticeSection";
 import { HelpDeskSection } from "./HelpDeskSection";
 import { AmenitiesSection } from "./AmenitiesSection";
-import { useStepScrollLock } from "./useStepScrollLock";
+import { isStepScrollLockBypassed, useStepScrollLock } from "./useStepScrollLock";
 
 const COMMUNITY_OPTIONS = [
   {
@@ -77,7 +77,11 @@ function getIndexFromProgress(p) {
   return Math.round(clamped * LAST_INDEX);
 }
 
-export default function Community() {
+export default function Community({
+  navUnlockTrigger = 0,
+  customizationJumpTrigger = 0,
+  smartGateResetTrigger = 0,
+}) {
   const [seqIndex, setSeqIndex] = useState(0);
   const currentSeq = SEQUENCE_STEPS[seqIndex] || SEQUENCE_STEPS[0];
   const selectedCommunity = currentSeq.section;
@@ -122,7 +126,7 @@ export default function Community() {
 
   const requestIndex = useCallback(
     (targetIdx) => {
-      if (isProgrammaticScrollRef.current) return;
+      if (isProgrammaticScrollRef.current || isStepScrollLockBypassed()) return;
       const current = currentIndexRef.current;
       if (isAnimatingRef.current) return;
       if (targetIdx === current) return;
@@ -150,9 +154,46 @@ export default function Community() {
   );
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
+    if (isStepScrollLockBypassed()) {
+      clearSafetyTimer();
+      lockedScrollYRef.current = null;
+      isAnimatingRef.current = false;
+      return;
+    }
     const targetIdx = getIndexFromProgress(latest);
     requestIndex(targetIdx);
   });
+
+  // Immediately release any Community step scroll lock on direct navbar navigation
+  useEffect(() => {
+    if (navUnlockTrigger <= 0) return;
+    clearSafetyTimer();
+    clearProgrammaticScroll();
+    lockedScrollYRef.current = null;
+    isAnimatingRef.current = false;
+  }, [navUnlockTrigger, clearSafetyTimer, clearProgrammaticScroll]);
+
+  // Complete Community state cleanly when jumping directly to Customization
+  useEffect(() => {
+    if (customizationJumpTrigger <= 0) return;
+    clearSafetyTimer();
+    clearProgrammaticScroll();
+    lockedScrollYRef.current = null;
+    isAnimatingRef.current = false;
+    currentIndexRef.current = LAST_INDEX;
+    setSeqIndex(LAST_INDEX);
+  }, [customizationJumpTrigger, clearSafetyTimer, clearProgrammaticScroll]);
+
+  // Reset Community state cleanly when jumping back to Smart Gate
+  useEffect(() => {
+    if (smartGateResetTrigger <= 0) return;
+    clearSafetyTimer();
+    clearProgrammaticScroll();
+    lockedScrollYRef.current = null;
+    isAnimatingRef.current = false;
+    currentIndexRef.current = 0;
+    setSeqIndex(0);
+  }, [smartGateResetTrigger, clearSafetyTimer, clearProgrammaticScroll]);
 
   useEffect(() => {
     const initialIdx = getIndexFromProgress(scrollYProgress.get());
