@@ -46,7 +46,7 @@ export function legPose(phase, blend, side) {
  * Turns a path into a walk with natural speed.
  * pointAt(t) returns {x, y} for t in 0..1. endYaw is the facing at the stop.
  */
-export function createWalk(pointAt, { startYaw, endYaw, scale = 0.86 }) {
+export function createWalk(pointAt, { startYaw, endYaw, scale = 0.86, speedScale = 1 }) {
   const N = 160;
   const pts = Array.from({ length: N + 1 }, (_, i) => pointAt(i / N));
   const arc = [0];
@@ -55,8 +55,9 @@ export function createWalk(pointAt, { startYaw, endYaw, scale = 0.86 }) {
   }
   const total = arc[N];
   const step = 2 * HALF_STEP * SIZE * scale;
-  const speed = step * CADENCE;
-  const duration = total / speed + RAMP;
+  const speed = step * CADENCE * speedScale;
+  const ramp = RAMP / speedScale;
+  const duration = total / speed + ramp;
 
   const atDist = (d) => {
     const s = clamp(d, 0, total);
@@ -74,10 +75,10 @@ export function createWalk(pointAt, { startYaw, endYaw, scale = 0.86 }) {
   const sample = (p) => {
     const t = clamp(p) * duration;
     const left = duration - t;
-    const dist = t < RAMP ? (speed * t * t) / (2 * RAMP)
-      : left < RAMP ? total - (speed * left * left) / (2 * RAMP)
-        : speed * (t - RAMP / 2);
-    const pace = clamp(Math.min(t, left) / RAMP);
+    const dist = t < ramp ? (speed * t * t) / (2 * ramp)
+      : left < ramp ? total - (speed * left * left) / (2 * ramp)
+        : speed * (t - ramp / 2);
+    const pace = clamp(Math.min(t, left) / ramp);
     const { x, y } = atDist(dist);
     const a = atDist(dist - 8);
     const b = atDist(dist + 8);

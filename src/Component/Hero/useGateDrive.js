@@ -1814,7 +1814,7 @@ export function useGateDrive({
                 };
             };
             // Foot-planted walk: eases in, holds a steady pace, eases out, ends facing the guard
-            const walk = createWalk(evalServiceSpline, { startYaw: 0.45, endYaw: 0.95 });
+            const walk = createWalk(evalServiceSpline, { startYaw: 0.45, endYaw: 0.95, speedScale: 2 });
             const WALK_START = 2.4;
             const END = WALK_START + walk.duration;
 
@@ -2030,7 +2030,7 @@ export function useGateDrive({
                     y: catmull(p0.y, p1.y, p2.y, p3.y),
                 };
             };
-            const returnWalk = createWalk(evalReturnSpline, { startYaw: 0.95, endYaw: Math.PI * 0.5 });
+            const returnWalk = createWalk(evalReturnSpline, { startYaw: 0.95, endYaw: Math.PI * 0.5, speedScale: 2 });
             const RETURN_START = 1.85;
             const RETURN_END = RETURN_START + returnWalk.duration;
 
