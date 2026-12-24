@@ -133,11 +133,11 @@ export default function Hero({
       <div className="relative z-10 flex h-full w-full items-start px-4 pt-20 sm:px-8 sm:pt-24 lg:px-14 lg:pt-28">
         <div
           ref={copyRef}
-          className="glass-rim relative max-w-[min(92vw,32rem)] overflow-hidden rounded-2xl border border-white/80 bg-white/75 p-4 backdrop-blur-md sm:rounded-3xl sm:p-6 lg:p-7"
+          className="glass-rim relative max-w-[min(92vw,32rem)] overflow-hidden rounded-2xl border border-white/80 bg-white/75 p-4 backdrop-blur-md transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-[0_24px_64px_rgba(11,74,77,0.18)] sm:rounded-3xl sm:p-6 lg:p-7"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 rounded-full bg-[#8ff3e4]/35 blur-2xl"
+            className="animate-soft-halo pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full bg-[#8ff3e4]/40 blur-2xl"
           />
           <div className="hero-copy-item relative inline-flex items-center gap-2 rounded-full border border-[#0b4a4d]/15 bg-[#e6fbf8]/95 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#052a2c] sm:px-3.5 sm:py-1.5 sm:text-xs">
             <span className="relative flex h-2 w-2">
@@ -148,7 +148,7 @@ export default function Hero({
           </div>
           <h1 className="hero-copy-item relative mt-2.5 text-2xl font-extrabold leading-[1.08] tracking-[-0.03em] text-[#021516] sm:mt-3.5 sm:text-4xl lg:text-5xl">
             Seamless entry for{" "}
-            <span className="bg-gradient-to-r from-[#0b4a4d] via-[#0fa3a8] to-[#0b4a4d] bg-clip-text text-transparent">
+            <span className="animate-gradient-text bg-gradient-to-r from-[#0b4a4d] via-[#0fa3a8] to-[#0b4a4d] bg-clip-text text-transparent">
               every resident
             </span>
             .

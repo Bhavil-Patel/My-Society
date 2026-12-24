@@ -70,6 +70,58 @@ body {
   animation: ambient-breathe 9s ease-in-out infinite;
 }
 
+/* Slow living gradient flow for headline accent words */
+@keyframes gradient-text-flow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.animate-gradient-text {
+  background-size: 200% 200%;
+  animation: gradient-text-flow 7s ease-in-out infinite;
+}
+
+/* Reusable specular sheen sweep on hover or mount */
+@keyframes sheen-sweep {
+  0% { transform: translateX(-140%) skewX(-18deg); }
+  100% { transform: translateX(260%) skewX(-18deg); }
+}
+
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.btn-sheen:hover::after {
+  animation: sheen-sweep 0.78s var(--ease-smooth) forwards;
+}
+
+/* Subtle secondary glow pulse for ambient decorative dots & rings */
+@keyframes soft-halo {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.12); }
+}
+
+.animate-soft-halo {
+  animation: soft-halo 3.4s ease-in-out infinite;
+}
+
 /* Subtle architectural dot grid for dark sections */
 .bg-dot-grid {
   background-image: radial-gradient(rgba(143, 243, 228, 0.12) 1px, transparent 1px);
@@ -93,7 +145,12 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-float-gentle,
-  .animate-ambient-breathe {
+  .animate-ambient-breathe,
+  .animate-gradient-text,
+  .animate-soft-halo {
+    animation: none;
+  }
+  .btn-sheen:hover::after {
     animation: none;
   }
 }

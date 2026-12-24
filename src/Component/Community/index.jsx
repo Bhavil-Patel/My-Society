@@ -298,7 +298,7 @@ export default function Community({
 
           <h2 className="mt-4 text-3xl font-extrabold tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
             Everything your society needs,{" "}
-            <span className="bg-gradient-to-r from-[#8ff3e4] via-[#b8faf0] to-[#0fa3a8] bg-clip-text text-transparent">
+            <span className="animate-gradient-text bg-gradient-to-r from-[#8ff3e4] via-[#b8faf0] to-[#0fa3a8] bg-clip-text text-transparent">
               connected live
             </span>
             .
@@ -374,9 +374,15 @@ export default function Community({
                   transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                 />
               </div>
-              <span className="rounded-full border border-white/10 bg-[#052326]/90 px-2 py-0.5 font-mono text-[10px] font-bold text-[#8ff3e4]/85 tabular-nums">
+              <motion.span
+                key={seqIndex}
+                initial={{ scale: 0.88, opacity: 0.7 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="rounded-full border border-white/10 bg-[#052326]/90 px-2 py-0.5 font-mono text-[10px] font-bold text-[#8ff3e4]/85 tabular-nums"
+              >
                 {seqIndex + 1}/{SEQUENCE_STEPS.length}
-              </span>
+              </motion.span>
             </div>
 
             {/* Dynamic Result Based on Scroll / Selected Radio Button */}

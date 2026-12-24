@@ -23,7 +23,10 @@ export default function WhatsAppFloat() {
         Chat on WhatsApp
       </span>
 
-      <span className="motion-reduce:animate-none absolute inset-0 z-10 animate-ping rounded-full bg-[#25d366]/60" />
+      <span className="motion-reduce:animate-none absolute inset-0 z-10 animate-ping rounded-full bg-[#25d366]/55" />
+      <span
+        className="motion-reduce:animate-none absolute inset-[-4px] z-0 animate-soft-halo rounded-full bg-[#25d366]/25 blur-[2px]"
+      />
       <span className="relative z-20 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-[8deg]">
         <WhatsAppIcon
           size={30}

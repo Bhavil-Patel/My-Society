@@ -297,6 +297,10 @@ export default function Navbar({
                         }`}
                     >
                       {item.label}
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute bottom-1 left-1/2 h-[3px] w-[3px] -translate-x-1/2 rounded-full bg-[#8ff3e4] shadow-[0_0_8px_rgba(143,243,228,0.9)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${activeId === item.id ? "scale-100 opacity-100" : "scale-0 opacity-0"}`}
+                      />
                     </a>
                   </li>
                 ))}
@@ -308,7 +312,7 @@ export default function Navbar({
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group inline-flex h-10 items-center gap-1 rounded-full bg-[#8ff3e4]/90 pl-4 pr-3 text-sm font-bold md:h-12 md:pl-6 md:pr-4 md:text-[15px] text-[#03282b] shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_4px_16px_rgba(143,243,228,0.4)] transition-[background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#a6f7ec] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_8px_24px_rgba(143,243,228,0.55)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 active:translate-y-0 active:scale-95"
+                  className="btn-sheen group inline-flex h-10 items-center gap-1 rounded-full bg-[#8ff3e4]/90 pl-4 pr-3 text-sm font-bold md:h-12 md:pl-6 md:pr-4 md:text-[15px] text-[#03282b] shadow-[inset_0_1px_0_rgba(255,255,255,0.5),0_4px_16px_rgba(143,243,228,0.4)] transition-[background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-[1.02] hover:bg-[#a6f7ec] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_8px_24px_rgba(143,243,228,0.55)] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80 active:translate-y-0 active:scale-95"
                 >
                   <span>Book Demo</span>
                   <ChevronRight

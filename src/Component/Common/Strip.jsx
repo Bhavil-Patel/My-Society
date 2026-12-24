@@ -63,11 +63,15 @@ function Strip() {
           "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
       }}
     >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/55 to-transparent"
+      />
       <div ref={trackRef} className="inline-flex w-max py-[8px] will-change-transform">
         {[...TICKER, ...TICKER].map((t, i) => (
           <span key={i} className="inline-flex items-center">
-            <span className="mx-[22px] text-[12px]">{t}</span>
-            <span className="mx-[10px] text-[12px] text-[#2a0d05]/60">•</span>
+            <span className="mx-[22px] text-[12px] tracking-[0.01em] transition-opacity duration-300">{t}</span>
+            <span className="mx-[10px] inline-block h-1.5 w-1.5 rotate-45 rounded-[1px] bg-[#2a0d05]/45" />
           </span>
         ))}
       </div>

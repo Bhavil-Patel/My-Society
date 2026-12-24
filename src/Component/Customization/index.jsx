@@ -209,7 +209,7 @@ export default function Customization() {
 
           <h2 className="mt-4 text-[1.75rem] leading-[1.12] font-extrabold tracking-[-0.03em] text-white sm:text-4xl lg:text-5xl">
             Your rules.{" "}
-            <span className="bg-gradient-to-r from-[#8ff3e4] via-[#b8faf0] to-[#0fa3a8] bg-clip-text text-transparent">
+            <span className="animate-gradient-text bg-gradient-to-r from-[#8ff3e4] via-[#b8faf0] to-[#0fa3a8] bg-clip-text text-transparent">
               Only in your app.
             </span>
           </h2>
@@ -285,23 +285,37 @@ export default function Customization() {
             className="pointer-events-none absolute top-[54%] left-1/2 z-20 hidden -translate-x-1/2 -translate-y-1/2 flex-col items-center md:flex"
           >
             <div className="h-14 w-px bg-gradient-to-b from-transparent via-white/15 to-transparent" />
-            <motion.div
-              animate={{
-                borderColor:
-                  step === 2 ? "rgba(143, 243, 228, 0.65)" : "rgba(255, 255, 255, 0.16)",
-                scale: step === 2 ? 1.08 : 1,
-                backgroundColor:
-                  step === 2 ? "rgba(11, 74, 77, 0.92)" : "rgba(4, 29, 32, 0.9)",
-              }}
-              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-              className="flex h-9 w-9 items-center justify-center rounded-full border text-white/60 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-md"
-            >
-              <Lock
-                className={`h-4 w-4 transition-colors duration-300 ${
-                  step === 2 ? "text-[#8ff3e4]" : "text-white/40"
-                }`}
-              />
-            </motion.div>
+            <div className="relative flex items-center justify-center">
+              <AnimatePresence>
+                {step === 2 && (
+                  <motion.span
+                    key="lock-pulse"
+                    initial={{ scale: 0.85, opacity: 0.7 }}
+                    animate={{ scale: 1.75, opacity: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 1.3, repeat: Infinity, ease: "easeOut" }}
+                    className="pointer-events-none absolute inset-0 rounded-full border border-[#8ff3e4]/70"
+                  />
+                )}
+              </AnimatePresence>
+              <motion.div
+                animate={{
+                  borderColor:
+                    step === 2 ? "rgba(143, 243, 228, 0.65)" : "rgba(255, 255, 255, 0.16)",
+                  scale: step === 2 ? 1.08 : 1,
+                  backgroundColor:
+                    step === 2 ? "rgba(11, 74, 77, 0.92)" : "rgba(4, 29, 32, 0.9)",
+                }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border text-white/60 shadow-[0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur-md"
+              >
+                <Lock
+                  className={`h-4 w-4 transition-colors duration-300 ${
+                    step === 2 ? "text-[#8ff3e4]" : "text-white/40"
+                  }`}
+                />
+              </motion.div>
+            </div>
             <div className="h-14 w-px bg-gradient-to-b from-transparent via-white/15 to-transparent" />
           </div>
 
@@ -512,7 +526,7 @@ export default function Customization() {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2 rounded-full bg-[#8ff3e4] px-5 py-2.5 text-sm font-bold text-[#03282b] shadow-[0_8px_28px_rgba(143,243,228,0.32)] transition-[background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#a6f7ec] hover:shadow-[0_12px_32px_rgba(143,243,228,0.48)] active:translate-y-0 active:scale-95 sm:px-6 sm:py-3"
+            className="btn-sheen group inline-flex items-center gap-2 rounded-full bg-[#8ff3e4] px-5 py-2.5 text-sm font-bold text-[#03282b] shadow-[0_8px_28px_rgba(143,243,228,0.32)] transition-[background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#a6f7ec] hover:shadow-[0_12px_32px_rgba(143,243,228,0.48)] active:translate-y-0 active:scale-95 sm:px-6 sm:py-3"
           >
             <span>Tell Us Your Rule</span>
             <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />

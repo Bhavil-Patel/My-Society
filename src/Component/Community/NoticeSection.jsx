@@ -344,8 +344,11 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
                           </div>
                         ) : (
                           noticesList.map((item) => (
-                            <div
+                            <motion.div
                               key={item.id}
+                              initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              transition={{ type: "spring", stiffness: 320, damping: 26 }}
                               className="rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs"
                             >
                               <div className="flex items-center gap-1.5">
@@ -373,7 +376,7 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
                                   <span className="underline">{item.attachment}</span>
                                 </div>
                               )}
-                            </div>
+                            </motion.div>
                           ))
                         )}
                       </div>
@@ -638,9 +641,10 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
                         : `Step ${noticeStep} / 5`}
                   </span>
                   <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className="h-full rounded-full bg-[#3de0c6] transition-all duration-300"
-                      style={{ width: `${(noticeStep / 5) * 100}%` }}
+                    <motion.div
+                      className="h-full origin-left rounded-full bg-gradient-to-r from-[#0fa3a8] to-[#3de0c6] shadow-[0_0_8px_rgba(61,224,198,0.5)]"
+                      animate={{ width: `${(noticeStep / 5) * 100}%` }}
+                      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                     />
                   </div>
                 </div>

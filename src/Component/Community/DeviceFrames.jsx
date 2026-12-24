@@ -120,7 +120,11 @@ export function MobilePhoneFrame({
       data-dpr={dpr}
       data-resolution={`${physicalWidth}x${physicalHeight}`}
     >
-      <div className="overflow-hidden rounded-[2.2rem] border-[3px] border-[#0b191c] bg-[#061316] p-1 shadow-[0_28px_70px_rgba(2,21,22,0.65)] ring-1 ring-[#8ff3e4]/25">
+      <div className="relative overflow-hidden rounded-[2.2rem] border-[3px] border-[#0b191c] bg-[#061316] p-1 shadow-[0_28px_70px_rgba(2,21,22,0.65)] ring-1 ring-[#8ff3e4]/25 transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-[0_32px_84px_rgba(15,163,168,0.22)]">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-6 -left-6 z-40 h-28 w-28 rounded-full bg-[#8ff3e4]/10 blur-2xl"
+        />
         <div
           className="relative flex w-full flex-col overflow-hidden rounded-[1.75rem] bg-black antialiased"
           style={{
@@ -186,7 +190,7 @@ export function ComputerMonitorFrame({ children, className = "" }) {
   const frame = (
     <div className={isCompact ? "w-[640px]" : `mx-auto w-full max-w-[800px] ${className}`}>
       <div
-        className={`flex w-full flex-col overflow-hidden rounded-2xl border-[6px] border-[#0b2528] bg-[#f4fbfa] shadow-[0_28px_80px_rgba(2,21,22,0.7)] ring-1 ring-[#8ff3e4]/30 ${
+        className={`relative flex w-full flex-col overflow-hidden rounded-2xl border-[6px] border-[#0b2528] bg-[#f4fbfa] shadow-[0_28px_80px_rgba(2,21,22,0.7)] ring-1 ring-[#8ff3e4]/30 transition-shadow duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-[0_34px_92px_rgba(15,163,168,0.2)] ${
           isCompact ? "h-[380px]" : "h-[400px]"
         }`}
       >
