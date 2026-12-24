@@ -3,7 +3,7 @@
 const BASE = "/"; // change if the images live elsewhere
 const CW = 192, CH = 256, PITCH = 0.24;
 const load = (name) => { if (typeof Image === "undefined") return null; const i = new Image(); i.src = BASE + name; return i; };
-const WALK = load("guard-walk.webp"), ACT = load("guard-actions.webp");
+const WALK = load("models/guard-walk.webp"), ACT = load("models/guard-actions.webp");
 const ease = (p, a, b) => { const t = Math.min(1, Math.max(0, (p - a) / (b - a))); return t * t * (3 - 2 * t); };
 const wrap = (n, m) => ((n % m) + m) % m;
 
