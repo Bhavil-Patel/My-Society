@@ -67,9 +67,8 @@ export function AppHome({ highlight }) {
         {tiles.map(([name, Icon], i) => (
           <div
             key={name}
-            className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-[10px] font-semibold ${
-              i === 0 ? "bg-[#00827c] text-white" : "bg-white"
-            } ${name === highlight ? "ring-2 ring-[#0d9488]" : ""}`}
+            className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-[10px] font-semibold ${i === 0 ? "bg-[#00827c] text-white" : "bg-white"
+              } ${name === highlight ? "ring-2 ring-[#0d9488]" : ""}`}
           >
             <Icon className="h-4 w-4" />
             {name}
@@ -99,9 +98,8 @@ export function Keyboard({ pressed }) {
           {[...row].map((k) => (
             <span
               key={k}
-              className={`flex h-6 w-[22px] items-center justify-center rounded text-[11px] ${
-                k === pressed ? "bg-[#a8c7fa] text-black" : "bg-[#2c2d30]"
-              }`}
+              className={`flex h-6 w-[22px] items-center justify-center rounded text-[11px] ${k === pressed ? "bg-[#a8c7fa] text-black" : "bg-[#2c2d30]"
+                }`}
             >
               {k}
             </span>
@@ -122,9 +120,8 @@ function Field({ label, value, placeholder, active }) {
     <div>
       <div className="mb-0.5 text-[9px] text-slate-500">{label}</div>
       <div
-        className={`flex min-h-[28px] items-center rounded-lg border bg-white px-2.5 text-[10px] ${
-          active ? "border-[#0d9488]" : "border-slate-200"
-        } ${value ? "text-slate-900" : "text-slate-400"}`}
+        className={`flex min-h-[28px] items-center rounded-lg border bg-white px-2.5 text-[10px] ${active ? "border-[#0d9488]" : "border-slate-200"
+          } ${value ? "text-slate-900" : "text-slate-400"}`}
       >
         {value || (!active && placeholder)}
         {active && <span className="h-3 w-px animate-pulse bg-[#0d9488]" />}
@@ -215,9 +212,8 @@ export function ParcelScreens({ step, progress = 0 }) {
               </div>
             )}
             <div
-              className={`rounded-lg bg-[#0d9488] py-2 text-center text-[10px] font-bold text-white ${
-                hasPhoto && progress > 0.6 ? "ring-2 ring-[#8ff3e4]" : ""
-              }`}
+              className={`rounded-lg bg-[#0d9488] py-2 text-center text-[10px] font-bold text-white ${hasPhoto && progress > 0.6 ? "ring-2 ring-[#8ff3e4]" : ""
+                }`}
             >
               Save & Notify Resident
             </div>
