@@ -136,6 +136,9 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
                     <div className="text-[11px] font-medium text-slate-500">
                       Guest
                     </div>
+                    <div className="mt-1.5 inline-flex items-center rounded-full bg-[#d9efec] px-2.5 py-0.5 text-[9.5px] font-bold text-[#006b66]">
+                      Parking • Slot 128
+                    </div>
 
                     <div className="mt-2.5 text-xl font-extrabold tracking-tight text-[#78350f] tabular-nums">
                       {`${String(Math.floor(visitorPhase.seconds / 60)).padStart(2, "0")}:${String(visitorPhase.seconds % 60).padStart(2, "0")}`}

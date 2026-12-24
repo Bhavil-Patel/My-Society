@@ -48,7 +48,7 @@ export function AppHome({ highlight }) {
   ];
   const inside = [
     ["Riya Shah • B-102", formatTime12(new Date(now.getTime() - 12 * 60 * 1000))],
-    ["Nakul Trivedi • A-101", `${formatTime12(new Date(now.getTime() - 78 * 60 * 1000))} • Slot 128`],
+    ["Nakul Trivedi • A-101", `${formatTime12(new Date(now.getTime() - 78 * 60 * 1000))} • Slot 125`],
     ["Neha Verma • B-102", formatTime12(new Date(now.getTime() - 195 * 60 * 1000))],
   ];
 

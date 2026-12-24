@@ -907,8 +907,8 @@ export function useGateDrive({
                         [0.52, "visitor-flat-typing"],
                         [0.58, "visitor-flat-filled"],
                         [0.74, "visitor-plate-scan"],
-                        [0.78, "visitor-ready"],
-                        [0.855, "visitor-asking"],
+                        [0.815, "visitor-ready"],
+                        [0.875, "visitor-asking"],
                         [Infinity, "visitor-countdown"],
                     ];
                     const step = stages.find(([end]) => t < end)[1];
@@ -918,7 +918,8 @@ export function useGateDrive({
                         "visitor-flat-typing": (t - 0.36) / 0.16,
                         "visitor-flat-filled": (t - 0.52) / 0.06,
                         "visitor-plate-scan": (t - 0.58) / 0.16,
-                        "visitor-countdown": (t - 0.855) / 0.145,
+                        "visitor-ready": (t - 0.74) / 0.075,
+                        "visitor-countdown": (t - 0.875) / 0.125,
                     };
                     const scanProgress = Math.min(1, Math.max(0, progressMap[step] ?? 0));
                     const continuous = step in progressMap;

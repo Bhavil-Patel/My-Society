@@ -83,15 +83,20 @@ export function VisitorScreens({ step, progress = 0 }) {
             <div className="mt-0.5 font-mono text-[9.5px] text-slate-500">
               MH12AB4026
             </div>
-            <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[8.5px] font-bold text-emerald-800">
-              Inside
-            </span>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              <span className="inline-block rounded-full bg-emerald-100 px-2 py-0.5 text-[8.5px] font-bold text-emerald-800">
+                Inside
+              </span>
+              <span className="inline-block rounded-full bg-[#d9efec] px-2 py-0.5 text-[8.5px] font-bold text-[#006b66]">
+                Slot 128
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Approval message */}
         <p className="mt-3.5 text-[11px] font-semibold leading-snug text-[#047857]">
-          Approved by Aarav Patel. Let them in.
+          Approved by Aarav Patel. Direct to Slot 128.
         </p>
 
         {/* Actions */}
@@ -129,9 +134,14 @@ export function VisitorScreens({ step, progress = 0 }) {
             <div className="mt-0.5 font-mono text-[9.5px] text-slate-500">
               MH12AB4026
             </div>
-            <span className="mt-1 inline-block rounded-full bg-[#fef3c7] px-2 py-0.5 text-[8.5px] font-bold text-[#92400e]">
-              Waiting
-            </span>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              <span className="inline-block rounded-full bg-[#fef3c7] px-2 py-0.5 text-[8.5px] font-bold text-[#92400e]">
+                Waiting
+              </span>
+              <span className="inline-block rounded-full bg-[#d9efec] px-2 py-0.5 text-[8.5px] font-bold text-[#006b66]">
+                Slot 128
+              </span>
+            </div>
           </div>
         </div>
 
@@ -161,6 +171,8 @@ export function VisitorScreens({ step, progress = 0 }) {
   const isFlatFilled = step === "visitor-flat-filled";
   const isReady = step === "visitor-ready" || step === "visitor-asking";
   const isAsking = step === "visitor-asking";
+  const isTappingSlot = step === "visitor-ready" && progress >= 0.28 && progress < 0.72;
+  const slotSelected = isAsking || (step === "visitor-ready" && progress >= 0.62);
 
   const flatTyped =
     isReady || isFlatFilled
@@ -293,17 +305,69 @@ export function VisitorScreens({ step, progress = 0 }) {
 
         {/* Visitor parking (shown when scrolled to bottom / ready) */}
         {isReady && (
-          <div>
-            <div className="mb-1 text-[8.5px] font-medium text-slate-600">
-              Visitor parking
+          <div className="rounded-xl bg-white p-2 shadow-sm">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-[8.5px] font-semibold text-slate-700">
+                Visitor parking
+              </span>
+              <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[7.5px] font-bold text-emerald-700 tabular-nums">
+                {slotSelected ? "4 empty" : "5 empty"}
+              </span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="rounded-lg bg-[#00827c] px-2.5 py-1 text-[9px] font-semibold text-white">
+            <div className="grid grid-cols-3 gap-1">
+              <span
+                className={`flex items-center justify-center rounded-lg border py-1 text-[8px] transition-all duration-200 ${
+                  slotSelected
+                    ? "border-slate-200 bg-slate-50 font-medium text-slate-500"
+                    : "border-[#00827c] bg-[#00827c] font-bold text-white"
+                }`}
+              >
                 No Slot
               </span>
-              <span className="text-[9px] font-medium text-slate-400">
-                128 (Taken)
+              <span
+                className={`relative flex flex-col items-center justify-center rounded-lg py-1 transition-all duration-200 ${
+                  slotSelected
+                    ? "bg-[#00827c] text-white shadow-sm ring-2 ring-[#8ff3e4]"
+                    : "border border-dashed border-emerald-300 bg-emerald-50/70 text-emerald-800"
+                } ${isTappingSlot ? "scale-95 ring-2 ring-[#0d9488]" : ""}`}
+              >
+                <span className="text-[8.5px] font-extrabold leading-none">
+                  128
+                </span>
+                <span
+                  className={`mt-0.5 text-[6.5px] leading-none ${
+                    slotSelected
+                      ? "font-semibold text-[#c6faf2]"
+                      : "font-medium text-emerald-600"
+                  }`}
+                >
+                  {slotSelected ? "Selected" : "Empty"}
+                </span>
+
+                {/* Manual guard tap indicator on Slot 128 */}
+                {isTappingSlot && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+                  >
+                    <span className="h-6 w-6 animate-ping rounded-full bg-[#0d9488]/45" />
+                    <span className="absolute h-3.5 w-3.5 rounded-full border-2 border-white bg-[#0d9488]/85 shadow-[0_2px_8px_rgba(2,21,22,0.45)]" />
+                  </span>
+                )}
               </span>
+              {["129", "130", "131", "132"].map((slot) => (
+                <span
+                  key={slot}
+                  className="flex flex-col items-center justify-center rounded-lg border border-dashed border-emerald-300 bg-emerald-50/70 py-1 text-emerald-800"
+                >
+                  <span className="text-[8.5px] font-bold leading-none">
+                    {slot}
+                  </span>
+                  <span className="mt-0.5 text-[6.5px] font-medium leading-none text-emerald-600">
+                    Empty
+                  </span>
+                </span>
+              ))}
             </div>
           </div>
         )}
