@@ -6,7 +6,7 @@ const CW = 192, CH = 256;
 const WALK_FRAMES = 16, IDLE = 16, CROUCH = 17, CLOSE_DOOR = 18, GREET = 19;
 
 const load = (name) => { if (typeof Image === "undefined") return null; const i = new Image(); i.src = BASE + name; return i; };
-const SHEET = load("driver-sheet.webp");
+const SHEET = load("models/driver-sheet.webp");
 const wrap = (n, m) => ((n % m) + m) % m;
 
 /**
