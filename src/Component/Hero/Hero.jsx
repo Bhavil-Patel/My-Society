@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { useGateDrive } from "./useGateDrive";
 import { CameraPreview } from "./CameraPreview";
@@ -149,10 +150,10 @@ export default function Hero({
               return (
                 <label
                   key={role.id}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 sm:text-sm ${
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] sm:px-3.5 sm:text-sm ${
                     checked
-                      ? "border-[#0b4a4d] bg-[#0b4a4d] text-white shadow-sm"
-                      : "border-[#0b4a4d]/20 bg-[#e6fbf8]/80 text-[#052a2c] hover:border-[#0b4a4d]/45 hover:bg-[#e6fbf8]"
+                      ? "border-[#0b4a4d] bg-[#0b4a4d] text-white shadow-[0_6px_18px_rgba(11,74,77,0.28)]"
+                      : "border-[#0b4a4d]/20 bg-[#e6fbf8]/85 text-[#052a2c] hover:-translate-y-0.5 hover:border-[#0b4a4d]/45 hover:bg-[#e6fbf8]"
                   }`}
                 >
                   <input
@@ -172,43 +173,66 @@ export default function Hero({
       </div>
 
       {/* Hero Scroll Progress Rail */}
-      {introDone && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2 sm:right-5 sm:flex"
-        >
-          <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-[#021516]/25 backdrop-blur-sm">
-            <div
-              className="w-full rounded-full bg-gradient-to-b from-[#0fa3a8] to-[#8ff3e4] transition-[height] duration-300 ease-out"
-              style={{ height: `${Math.max(10, Math.round(scrollProgress * 100))}%` }}
-            />
-          </div>
-          <span className="rounded-full border border-[#0fa3a8]/30 bg-[#021516]/80 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#8ff3e4] backdrop-blur-md">
-            {heroComplete ? "DONE" : `${Math.min(heroStage, totalStages)}/${totalStages}`}
-          </span>
-        </div>
-      )}
-
-      {introDone && heroStage === 0 && (
-        <div className="pointer-events-none absolute bottom-14 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
-          <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-4 py-2 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:text-xs">
-            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
-            <span>Scroll down to start the gate animation</span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 animate-bounce" />
-          </div>
-        </div>
-      )}
-
-      {atGate && !previewState.active && (
-        <div className="pointer-events-none absolute bottom-14 left-1/2 z-20 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
-          <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
-            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
-            <span>
-              {selectedRole === "service-partner" ? "Service bike" : "Car"} stopped at gate • Scroll again for ANPR camera preview
+      <AnimatePresence>
+        {introDone && (
+          <motion.div
+            key="hero-rail"
+            initial={{ opacity: 0, x: 14 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 14 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            aria-hidden="true"
+            className="pointer-events-none absolute right-3 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-center gap-2 sm:right-5 sm:flex"
+          >
+            <div className="relative h-28 w-1.5 overflow-hidden rounded-full bg-[#021516]/25 backdrop-blur-sm">
+              <div
+                className="w-full rounded-full bg-gradient-to-b from-[#0fa3a8] to-[#8ff3e4] transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{ height: `${Math.max(10, Math.round(scrollProgress * 100))}%` }}
+              />
+            </div>
+            <span className="rounded-full border border-[#0fa3a8]/30 bg-[#021516]/85 px-2 py-0.5 text-[10px] font-bold tracking-wider text-[#8ff3e4] tabular-nums shadow-sm backdrop-blur-md">
+              {heroComplete ? "DONE" : `${Math.min(heroStage, totalStages)}/${totalStages}`}
             </span>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence mode="wait">
+        {introDone && heroStage === 0 && (
+          <motion.div
+            key="prompt-start"
+            initial={{ opacity: 0, y: 12, x: "-50%" }}
+            animate={{ opacity: 1, y: 0, x: "-50%" }}
+            exit={{ opacity: 0, y: 8, x: "-50%" }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute bottom-14 left-1/2 z-20 w-max max-w-[92vw] sm:bottom-16"
+          >
+            <div className="animate-float-gentle flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/88 px-4 py-2 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.34)] backdrop-blur-md sm:text-xs">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
+              <span>Scroll down to start the gate animation</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 animate-bounce" />
+            </div>
+          </motion.div>
+        )}
+
+        {atGate && !previewState.active && (
+          <motion.div
+            key="prompt-gate"
+            initial={{ opacity: 0, y: 12, x: "-50%" }}
+            animate={{ opacity: 1, y: 0, x: "-50%" }}
+            exit={{ opacity: 0, y: 8, x: "-50%" }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute bottom-14 left-1/2 z-20 w-max max-w-[92vw] sm:bottom-16"
+          >
+            <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/88 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.34)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
+              <span>
+                {selectedRole === "service-partner" ? "Service bike" : "Car"} stopped at gate • Scroll again for ANPR camera preview
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <VehicleLogHighlight ref={logCardRef} phase={previewState.phase} selectedRole={selectedRole} />
 
@@ -222,20 +246,29 @@ export default function Hero({
 
       <ComputerLogScreen ref={computerRef} logAdded={logAdded} selectedRole={selectedRole} />
 
-      {atComputer && !mobileState.active && (
-        <div className="pointer-events-none absolute bottom-14 left-1/2 z-40 w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
-          <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
-            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
-            <span>
-              {selectedRole === "service-partner"
-                ? "Service bike logged • Scroll again for parcel handover"
-                : selectedRole === "visitor"
-                  ? "Vehicle logged • Scroll again for driver to meet guard"
-                  : "Vehicle logged • Scroll again for guard mobile scan"}
-            </span>
-          </div>
-        </div>
-      )}
+      <AnimatePresence mode="wait">
+        {atComputer && !mobileState.active && (
+          <motion.div
+            key="prompt-computer"
+            initial={{ opacity: 0, y: 12, x: "-50%" }}
+            animate={{ opacity: 1, y: 0, x: "-50%" }}
+            exit={{ opacity: 0, y: 8, x: "-50%" }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute bottom-14 left-1/2 z-40 w-max max-w-[92vw] sm:bottom-16"
+          >
+            <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/88 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.34)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
+              <span>
+                {selectedRole === "service-partner"
+                  ? "Service bike logged • Scroll again for parcel handover"
+                  : selectedRole === "visitor"
+                    ? "Vehicle logged • Scroll again for driver to meet guard"
+                    : "Vehicle logged • Scroll again for guard mobile scan"}
+              </span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <MobileGuardPreview
         ref={mobileRef}
@@ -247,28 +280,44 @@ export default function Hero({
 
       <ResidentHomeScene ref={residentHomeRef} notified={residentNotified} selectedRole={selectedRole} />
 
-      {residentNotified && homeScrollReady && (selectedRole === "service-partner" || selectedRole === "visitor") && (
-        <div className="pointer-events-none absolute bottom-14 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
-          <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/85 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.3)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
-            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
-            <span>
-              {selectedRole === "visitor"
-                ? "Entry approved • Scroll again to return to gate"
-                : "Notification sent • Scroll again to hand parcel to guard"}
-            </span>
-          </div>
-        </div>
-      )}
+      <AnimatePresence mode="wait">
+        {residentNotified && homeScrollReady && (selectedRole === "service-partner" || selectedRole === "visitor") && (
+          <motion.div
+            key="prompt-home"
+            initial={{ opacity: 0, y: 12, x: "-50%" }}
+            animate={{ opacity: 1, y: 0, x: "-50%" }}
+            exit={{ opacity: 0, y: 8, x: "-50%" }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute bottom-14 left-1/2 z-[60] w-max max-w-[92vw] sm:bottom-16"
+          >
+            <div className="flex items-center justify-center gap-2 rounded-full border border-[#0fa3a8]/40 bg-[#021516]/88 px-3.5 py-1.5 text-center text-[11px] font-semibold tracking-wide text-[#8ff3e4] shadow-[0_12px_30px_rgba(2,21,22,0.34)] backdrop-blur-md sm:px-4 sm:py-2 sm:text-xs">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#8ff3e4]" />
+              <span>
+                {selectedRole === "visitor"
+                  ? "Entry approved • Scroll again to return to gate"
+                  : "Notification sent • Scroll again to hand parcel to guard"}
+              </span>
+            </div>
+          </motion.div>
+        )}
 
-      {heroComplete && (
-        <div className="pointer-events-none absolute bottom-14 left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 sm:bottom-16">
-          <div className="flex items-center justify-center gap-2 rounded-full border border-[#8ff3e4]/60 bg-[#0b4a4d]/90 px-4 py-2 text-center text-[11px] font-semibold tracking-wide text-[#e6fbf8] shadow-[0_14px_34px_rgba(2,21,22,0.4)] backdrop-blur-md sm:text-xs">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#8ff3e4]" />
-            <span>Scroll down for Community section</span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 animate-bounce text-[#8ff3e4]" />
-          </div>
-        </div>
-      )}
+        {heroComplete && (
+          <motion.div
+            key="prompt-complete"
+            initial={{ opacity: 0, y: 12, x: "-50%" }}
+            animate={{ opacity: 1, y: 0, x: "-50%" }}
+            exit={{ opacity: 0, y: 8, x: "-50%" }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute bottom-14 left-1/2 z-[60] w-max max-w-[92vw] sm:bottom-16"
+          >
+            <div className="animate-float-gentle flex items-center justify-center gap-2 rounded-full border border-[#8ff3e4]/60 bg-[#0b4a4d]/92 px-4 py-2 text-center text-[11px] font-semibold tracking-wide text-[#e6fbf8] shadow-[0_14px_34px_rgba(2,21,22,0.42)] backdrop-blur-md sm:text-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#8ff3e4]" />
+              <span>Scroll down for Community section</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 animate-bounce text-[#8ff3e4]" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

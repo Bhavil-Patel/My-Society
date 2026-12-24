@@ -66,11 +66,10 @@ function PhoneFrame({ title, badge, highlight, children, footer }) {
       {/* Label above phone */}
       <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2 sm:mb-3">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold sm:text-xs ${
-            highlight
-              ? "border-[#8ff3e4]/50 bg-[#0fa3a8]/20 text-[#8ff3e4]"
-              : "border-white/12 bg-white/[0.04] text-white/60"
-          }`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold sm:text-xs ${highlight
+            ? "border-[#8ff3e4]/50 bg-[#0fa3a8]/20 text-[#8ff3e4]"
+            : "border-white/12 bg-white/[0.04] text-white/60"
+            }`}
         >
           <Building2 className="h-3.5 w-3.5 shrink-0" />
           {title}
@@ -112,11 +111,10 @@ function PhoneFrame({ title, badge, highlight, children, footer }) {
               <p className="truncate text-sm font-extrabold text-white">{title}</p>
             </div>
             <div
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
-                highlight
-                  ? "border-[#8ff3e4]/35 bg-[#0fa3a8]/20 text-[#8ff3e4]"
-                  : "border-white/10 bg-white/[0.05] text-white/45"
-              }`}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${highlight
+                ? "border-[#8ff3e4]/35 bg-[#0fa3a8]/20 text-[#8ff3e4]"
+                : "border-white/10 bg-white/[0.05] text-white/45"
+                }`}
             >
               <Building2 className="h-4 w-4" />
             </div>
@@ -207,21 +205,37 @@ export default function Customization() {
         </motion.div>
 
         {/* Simple 3-Step Switcher */}
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-1.5 sm:mt-8 sm:gap-3">
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-1.5 sm:mt-8 sm:gap-2.5">
           {STORY_STEPS.map((s) => {
             const active = step === s.id;
+            const durationsSec = [2.4, 2.8, 3.8];
             return (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => handleSelectStep(s.id)}
-                className={`relative min-h-[36px] cursor-pointer whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all duration-300 sm:min-h-[40px] sm:px-4 sm:py-2 sm:text-sm ${
-                  active
-                    ? "border-[#8ff3e4] bg-[#0fa3a8] text-white shadow-[0_8px_24px_rgba(15,163,168,0.38)]"
-                    : "border-white/15 bg-[#052326]/80 text-white/70 hover:border-[#8ff3e4]/40 hover:text-white"
-                }`}
+                className={`relative min-h-[36px] cursor-pointer overflow-hidden whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[11px] font-bold transition-[color,border-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] sm:min-h-[40px] sm:px-4 sm:py-2 sm:text-sm ${active
+                  ? "border-[#8ff3e4]/80 text-white shadow-[0_8px_24px_rgba(15,163,168,0.38)]"
+                  : "border-white/15 bg-[#052326]/80 text-white/70 hover:border-[#8ff3e4]/40 hover:text-white"
+                  }`}
               >
-                {s.label}
+                {active && (
+                  <motion.span
+                    layoutId="customization-step-pill"
+                    transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                    className="pointer-events-none absolute inset-0 rounded-full bg-[#0fa3a8]"
+                  />
+                )}
+                <span className="relative z-10">{s.label}</span>
+                {active && autoPlay && isInView && (
+                  <motion.span
+                    key={`progress-${step}`}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: durationsSec[step], ease: "linear" }}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] origin-left bg-[#8ff3e4]"
+                  />
+                )}
               </button>
             );
           })}
@@ -306,11 +320,7 @@ export default function Customization() {
                 )
               }
               footer={
-                <span
-                  className={`text-xs font-semibold transition-colors ${
-                    step === 2 ? "text-[#8ff3e4]" : "text-white/55"
-                  }`}
-                >
+                <span className={`text-xs font-semibold transition-colors ${step === 2 ? "text-[#8ff3e4]" : "text-white/55"}`}>
                   {step === 0 && "Starts with the standard app"}
                   {step === 1 && "Sending your custom requirement..."}
                   {step === 2 && "New feature is live only here"}
@@ -402,11 +412,7 @@ export default function Customization() {
 
           {/* Right Phone: Other Societies (Always Unchanged) */}
           <div className="flex w-full flex-col items-center">
-            <div
-              className={`flex items-end justify-center md:mb-2 md:min-h-[52px] ${
-                step === 2 ? "mb-2 min-h-[36px]" : "mb-0 min-h-0"
-              }`}
-            >
+            <div className={`flex items-end justify-center md:mb-2 md:min-h-[52px] ${step === 2 ? "mb-2 min-h-[36px]" : "mb-0 min-h-0"}`}>
               <AnimatePresence>
                 {step === 2 && (
                   <motion.div
@@ -454,7 +460,7 @@ export default function Customization() {
           initial={{ opacity: 0, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.4 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="mt-10 flex flex-col items-center justify-center gap-3 text-center sm:mt-12 sm:flex-row sm:gap-5"
         >
           <p className="text-sm font-medium text-white/75">
@@ -464,12 +470,24 @@ export default function Customization() {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2 rounded-full bg-[#8ff3e4] px-5 py-2.5 text-sm font-bold text-[#03282b] shadow-[0_8px_28px_rgba(143,243,228,0.32)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#a6f7ec] hover:shadow-[0_12px_32px_rgba(143,243,228,0.48)] active:translate-y-0 active:scale-95 sm:px-6 sm:py-3"
+            className="group inline-flex items-center gap-2 rounded-full bg-[#8ff3e4] px-5 py-2.5 text-sm font-bold text-[#03282b] shadow-[0_8px_28px_rgba(143,243,228,0.32)] transition-[background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-[#a6f7ec] hover:shadow-[0_12px_32px_rgba(143,243,228,0.48)] active:translate-y-0 active:scale-95 sm:px-6 sm:py-3"
           >
             <span>Tell Us Your Rule</span>
-            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+            <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1" />
           </a>
         </motion.div>
+
+        {/* Minimal Footer */}
+        <footer className="mt-14 border-t border-white/10 pt-6 pb-4 text-center text-xs text-white/50 sm:mt-16 sm:flex sm:items-center sm:justify-between sm:text-left">
+          <div className="flex flex-col items-center gap-1 sm:flex-row sm:gap-2">
+            <span className="font-bold text-white/85">My Society</span>
+            <span className="hidden sm:inline text-white/25">•</span>
+            <span>Smart Gate Security &amp; Community Living</span>
+          </div>
+          <p className="mt-2 sm:mt-0">
+            © {new Date().getFullYear()} My Society. Built for modern communities.
+          </p>
+        </footer>
       </div>
     </section>
   );

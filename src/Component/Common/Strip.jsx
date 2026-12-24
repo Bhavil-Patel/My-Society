@@ -25,9 +25,10 @@ function Strip() {
     const ctx = gsap.context(() => {
       tweenRef.current = gsap.to(trackRef.current, {
         xPercent: -50,
-        duration: 28,
+        duration: 30,
         ease: "none",
         repeat: -1,
+        force3D: true,
       });
     }, trackRef);
 
@@ -54,7 +55,13 @@ function Strip() {
       transition={{ duration: 0.6, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className="fixed inset-x-0 bottom-0 z-50 overflow-hidden whitespace-nowrap border-t border-[#ff9b82]/40 bg-[#ff7a59] text-[13px] font-semibold text-[#2a0d05] shadow-[0_-6px_24px_rgba(0,0,0,0.28)]"
+      className="fixed inset-x-0 bottom-0 z-50 overflow-hidden whitespace-nowrap border-t border-[#ff9b82]/45 bg-[#ff7a59] text-[13px] font-semibold text-[#2a0d05] shadow-[0_-6px_28px_rgba(0,0,0,0.32)]"
+      style={{
+        maskImage:
+          "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
+        WebkitMaskImage:
+          "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
+      }}
     >
       <div ref={trackRef} className="inline-flex w-max py-[8px] will-change-transform">
         {[...TICKER, ...TICKER].map((t, i) => (

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { MotionConfig, motion, useScroll, useSpring } from 'framer-motion';
 import './App.css';
 import Navbar from './Component/Common/Navbar';
 import Strip from './Component/Common/Strip';
@@ -8,6 +9,23 @@ import Hero from './Component/Hero/Hero';
 import Community from './Component/Community';
 import Customization from './Component/Customization';
 import { setStepScrollLockBypass } from './Component/Community/useStepScrollLock';
+
+function ScrollProgressBar() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2.5px] origin-left bg-gradient-to-r from-[#0fa3a8] via-[#8ff3e4] to-[#ff7a59] shadow-[0_0_12px_rgba(143,243,228,0.45)]"
+      style={{ scaleX }}
+    />
+  );
+}
 
 function App() {
   const [heroScrolled, setHeroScrolled] = useState(false);
@@ -125,28 +143,31 @@ function App() {
   }, []);
 
   return (
-    <div id="top" className="App min-h-screen bg-[#021516] text-white">
-      <Navbar forceScrolled={heroScrolled} onNavigate={handleNavigate} />
-      <main>
-        <Hero
-          onScrollStateChange={setHeroScrolled}
-          introDone={introDone}
-          navUnlockTrigger={navUnlockTrigger}
-          customizationJumpTrigger={customizationJumpTrigger}
-          restartTrigger={restartTrigger}
+    <MotionConfig reducedMotion="user">
+      <div id="top" className="App min-h-screen bg-[#021516] text-white">
+        <ScrollProgressBar />
+        <Navbar forceScrolled={heroScrolled} onNavigate={handleNavigate} />
+        <main>
+          <Hero
+            onScrollStateChange={setHeroScrolled}
+            introDone={introDone}
+            navUnlockTrigger={navUnlockTrigger}
+            customizationJumpTrigger={customizationJumpTrigger}
+            restartTrigger={restartTrigger}
+          />
+          <Community />
+          <Customization />
+        </main>
+        <WhatsAppFloat />
+        <Strip />
+        <LandingPage
+          wipeOffsetY={12}
+          wipeAt={2500}
+          ready={sectionsLoaded}
+          onComplete={() => setIntroDone(true)}
         />
-        <Community />
-        <Customization />
-      </main>
-      <WhatsAppFloat />
-      <Strip />
-      <LandingPage
-        wipeOffsetY={12}
-        wipeAt={2500}
-        ready={sectionsLoaded}
-        onComplete={() => setIntroDone(true)}
-      />
-    </div>
+      </div>
+    </MotionConfig>
   );
 }
 

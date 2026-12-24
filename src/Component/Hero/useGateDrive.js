@@ -196,10 +196,11 @@ export function useGateDrive({
         const getEffectiveCanvasDpr = (wCss, hCss) => {
             const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
             const { cameraZoom } = getZoomLevels();
-            const desiredDpr = Math.min(baseDpr * cameraZoom, 3.5);
-            const maxDim = 6144;
+            // Balanced oversampling keeps zoom crisp without allocating giant 6K GPU buffers
+            const desiredDpr = Math.min(baseDpr * Math.min(cameraZoom, 1.35), 2.25);
+            const maxDim = 3840;
             const dimCapDpr = Math.min(maxDim / wCss, maxDim / hCss);
-            return Math.max(baseDpr, Math.min(desiredDpr, dimCapDpr));
+            return Math.max(1, Math.min(desiredDpr, dimCapDpr));
         };
 
         const renderCanvas = () => {

@@ -222,7 +222,7 @@ export default function Navbar({
       >
         <div
           ref={wrapRef}
-          className={`lg-drop pointer-events-auto w-full max-w-[420px] transition-[width] duration-500 ease-out md:max-w-none ${isScrolled
+          className={`lg-drop pointer-events-auto w-full max-w-[420px] will-change-[width] transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:max-w-none ${isScrolled
             ? "md:w-[min(92vw,860px)]"
             : "md:w-[min(92vw,1040px)]"
             }`}
@@ -349,7 +349,7 @@ export default function Navbar({
             <div
               id="mobile-nav-drawer"
               aria-hidden={!mobileOpen}
-              className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out md:hidden ${mobileOpen
+              className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] md:hidden ${mobileOpen
                 ? "grid-rows-[1fr] opacity-100"
                 : "grid-rows-[0fr] opacity-0"
                 }`}

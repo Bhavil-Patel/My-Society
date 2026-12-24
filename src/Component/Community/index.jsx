@@ -233,16 +233,27 @@ export default function Community() {
             <span className="text-[#8ff3e4]">connected live</span>.
           </h2>
 
-          <p className="mt-3 text-sm leading-relaxed text-white/75 sm:text-base">
-            {activeMeta?.subtitle}
-          </p>
+          <div className="mt-3 flex min-h-[24px] items-center justify-center">
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={selectedCommunity}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="text-sm leading-relaxed text-white/75 sm:text-base"
+              >
+                {activeMeta?.subtitle}
+              </motion.p>
+            </AnimatePresence>
+          </div>
         </div>
 
         {/* Unified Scroll Track: Poll -> Notice -> HelpDesk -> Amenities */}
         <div ref={scrollTrackRef} className="relative mt-4 min-h-[760vh] sm:mt-6">
           <div className="sticky top-[78px] py-2 sm:py-3 lg:top-[84px] lg:flex lg:min-h-[calc(100dvh-126px)] lg:flex-col lg:justify-center lg:py-2">
-            {/* 4 Radio Buttons pinned right above the devices */}
-            <fieldset className="mb-3 flex flex-wrap items-center justify-center gap-2 sm:mb-4 sm:gap-3 lg:mb-5">
+            {/* 4 Radio Buttons with spring-animated shared-element active pill */}
+            <fieldset className="mb-2.5 flex flex-wrap items-center justify-center gap-2 sm:mb-3 sm:gap-2.5 lg:mb-4">
               <legend className="sr-only">Select Community Feature</legend>
               {COMMUNITY_OPTIONS.map((option) => {
                 const Icon = option.icon;
@@ -250,36 +261,58 @@ export default function Community() {
                 return (
                   <label
                     key={option.id}
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all sm:gap-2 sm:px-5 sm:py-2 sm:text-sm ${
+                    className={`relative inline-flex cursor-pointer items-center gap-1.5 overflow-hidden rounded-full border px-3.5 py-1.5 text-xs font-bold transition-[color,border-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] sm:gap-2 sm:px-5 sm:py-2 sm:text-sm ${
                       checked
-                        ? "border-[#8ff3e4] bg-[#0fa3a8] text-white shadow-[0_10px_28px_rgba(15,163,168,0.38)]"
+                        ? "border-[#8ff3e4]/80 text-white shadow-[0_10px_28px_rgba(15,163,168,0.38)]"
                         : "border-white/15 bg-[#052326]/85 text-[#8ff3e4]/85 hover:border-[#8ff3e4]/45 hover:bg-[#073135]"
                     }`}
                   >
+                    {checked && (
+                      <motion.span
+                        layoutId="community-active-pill"
+                        transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                        className="pointer-events-none absolute inset-0 rounded-full bg-[#0fa3a8]"
+                      />
+                    )}
                     <input
                       type="radio"
                       name="communitySection"
                       value={option.id}
                       checked={checked}
                       onChange={() => handleSelectCommunity(option.id)}
-                      className="h-3.5 w-3.5 cursor-pointer accent-[#8ff3e4]"
+                      className="relative z-10 h-3.5 w-3.5 cursor-pointer accent-[#8ff3e4]"
                     />
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span>{option.label}</span>
+                    <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                    <span className="relative z-10">{option.label}</span>
                   </label>
                 );
               })}
             </fieldset>
+
+            {/* Subtle step progress bar */}
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-3 h-1 w-40 overflow-hidden rounded-full bg-white/10 sm:mb-4 sm:w-52"
+            >
+              <motion.div
+                className="h-full origin-left rounded-full bg-gradient-to-r from-[#0fa3a8] to-[#8ff3e4]"
+                animate={{
+                  scaleX: Math.max(0.04, (seqIndex + 1) / SEQUENCE_STEPS.length),
+                }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </div>
 
             {/* Dynamic Result Based on Scroll / Selected Radio Button */}
             <div className="w-full">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={selectedCommunity}
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -12 }}
-                  transition={{ duration: 0.25, ease: "easeOut" }}
+                  initial={{ opacity: 0, y: 14, scale: 0.99 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -12, scale: 0.99 }}
+                  transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                  className="will-change-transform"
                 >
                   {selectedCommunity === "poll" && (
                     <PollSection
