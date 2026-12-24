@@ -1110,7 +1110,6 @@ export function drawResidentHome3D(ctx, wCss, hCss, {
     y: manPos.sy,
     yaw: sofaYaw + 0.05,
     scale: manScale,
-    pose: "seated",
     headTurn: notified ? 1 : 0,
     phoneAction,
     phoneTarget,

@@ -15,8 +15,7 @@ export default function LandingPage({
   icon = logo,
   name = "My Society",
   tagline = "Your community, in one app",
-  minDuration,
-  wipeAt,
+  minDuration = 1600,
   wipeOffsetY = 12,
   ready = true,
   onComplete,
@@ -27,8 +26,6 @@ export default function LandingPage({
   const [origin, setOrigin] = useState(null);
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
 
-  const effectiveMinDuration = minDuration ?? wipeAt ?? 1600;
-
   useEffect(() => {
     doneRef.current = onComplete;
   }, [onComplete]);
@@ -37,10 +34,10 @@ export default function LandingPage({
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = setTimeout(
       () => setMinTimeElapsed(true),
-      reduce ? 0 : effectiveMinDuration
+      reduce ? 0 : minDuration
     );
     return () => clearTimeout(timer);
-  }, [effectiveMinDuration]);
+  }, [minDuration]);
 
   useEffect(() => {
     if (phase !== "intro" || !ready || !minTimeElapsed) return;

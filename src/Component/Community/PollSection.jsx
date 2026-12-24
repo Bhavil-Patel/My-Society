@@ -84,7 +84,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
   const [sentPoll, setSentPoll] = useState(null);
   const [sentPolls, setSentPolls] = useState([]);
   const [pollVotes, setPollVotes] = useState({});
-  const optionCounter = useRef(2);
 
   // Flow state: "idle" -> "sent" (lock screen) -> "opened" (app) -> "acted" (voted)
   const [stage, setStage] = useState("idle");
@@ -94,7 +93,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
   const pollModalRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
-  const isAnimatingRef = useRef(false);
   const pollStep = controlledStep; // 0..5
   const [pollAutoStep, setPollAutoStep] = useState("idle");
   const targetCloseDate = useMemo(() => getFutureIsoDate(7), []);
@@ -123,7 +121,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
   }, []);
 
   const finishCurrentStep = useCallback(() => {
-    isAnimatingRef.current = false;
     onStepComplete?.();
   }, [onStepComplete]);
 
@@ -154,7 +151,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
     const fillFullFormInstant = () => {
       setPollQuestion(DEMO_POLL.question);
       setPollDetails(DEMO_POLL.details);
-      optionCounter.current = 3;
       setPollOptions([
         { id: "opt1", label: DEMO_POLL.options[0] },
         { id: "opt2", label: DEMO_POLL.options[1] },
@@ -167,7 +163,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
     const clearFormInstant = () => {
       setPollQuestion("");
       setPollDetails("");
-      optionCounter.current = 2;
       setPollOptions([
         { id: "opt1", label: "" },
         { id: "opt2", label: "" },
@@ -178,7 +173,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
     };
 
     if (pollStep === 0) {
-      isAnimatingRef.current = false;
       setPollAutoStep("idle");
       setShowNewPollModal(false);
       clearFormInstant();
@@ -189,7 +183,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
       finishCurrentStep();
     } else if (pollStep === 1) {
       // 1st scroll: click New Poll & open form
-      isAnimatingRef.current = true;
       clearFormInstant();
       setSentPoll(null);
       setSentPolls([]);
@@ -204,7 +197,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
       }, 700);
     } else if (pollStep === 2) {
       // 2nd scroll: fill the entire form & smoothly scroll modal to bottom
-      isAnimatingRef.current = true;
       setSentPoll(null);
       setSentPolls([]);
       setPollVotes({});
@@ -240,7 +232,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
                       () => {
                         setPollAutoStep("click-add-opt");
                         schedule(() => {
-                          optionCounter.current = 3;
                           setPollOptions((prev) => [...prev, { id: "opt3", label: "" }]);
                           setPollAutoStep("typing-opt3");
                           if (pollModalRef.current) {
@@ -284,7 +275,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
       });
     } else if (pollStep === 3) {
       // 3rd scroll: submit form & notify on mobile lock screen
-      isAnimatingRef.current = true;
       fillFullFormInstant();
       setPollVotes({});
       setShowNewPollModal(true);
@@ -304,7 +294,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
       }, 750);
     } else if (pollStep === 4) {
       // 4th scroll: click notification & open poll in app
-      isAnimatingRef.current = true;
       fillFullFormInstant();
       setShowNewPollModal(false);
       setSentPoll(demoPollObj);
@@ -319,7 +308,6 @@ export function PollSection({ onSelectCommunity, controlledStep = 0, onStepCompl
       }, 750);
     } else if (pollStep === 5) {
       // 5th scroll: select option & add vote
-      isAnimatingRef.current = true;
       fillFullFormInstant();
       setShowNewPollModal(false);
       setSentPoll(demoPollObj);

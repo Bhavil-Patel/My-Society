@@ -108,10 +108,6 @@ function TapPulse({ active, className = "" }) {
 }
 
 export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepComplete }) {
-  const [adminTab] = useState("complaints");
-  const [searchQuery] = useState("");
-  const [statusFilter] = useState("All statuses");
-
   // Mobile state
   const [mobileView, setMobileView] = useState("list"); // "list" | "new" | "detail"
   const [activeMobileTicketId, setActiveMobileTicketId] = useState(null);
@@ -139,7 +135,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
   const adminDrawerRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
-  const isAnimatingRef = useRef(false);
 
   const helpStep = controlledStep; // 0..7
   const [autoStep, setAutoStep] = useState("idle");
@@ -271,7 +266,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
   }, []);
 
   const finishCurrentStep = useCallback(() => {
-    isAnimatingRef.current = false;
     onStepComplete?.();
   }, [onStepComplete]);
 
@@ -322,7 +316,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
     };
 
     if (helpStep === 0) {
-      isAnimatingRef.current = false;
       setAutoStep("idle");
       setMobileView("list");
       setActiveMobileTicketId(null);
@@ -339,7 +332,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
       finishCurrentStep();
     } else if (helpStep === 1) {
       // Step 1: tap Raise A Complaint & open form
-      isAnimatingRef.current = true;
       clearForm();
       setMobileComment("");
       setRatingValue(0);
@@ -360,7 +352,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
       }, 700);
     } else if (helpStep === 2) {
       // Step 2: automatically fill the complaint form
-      isAnimatingRef.current = true;
       clearForm();
       setTickets([]);
       setSelectedTicketId(null);
@@ -407,7 +398,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
       }, 450);
     } else if (helpStep === 3) {
       // Step 3: submit complaint -> appears live on Admin Computer
-      isAnimatingRef.current = true;
       fillFormInstant();
       setTickets([]);
       setSelectedTicketId(null);
@@ -431,7 +421,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
       }, 750);
     } else if (helpStep === 4) {
       // Step 4: Admin opens ticket, assigns staff & sends first message (stays Open)
-      isAnimatingRef.current = true;
       fillFormInstant();
       setMobileView("list");
       setActiveMobileTicketId(DEMO_COMPLAINT.id);
@@ -497,7 +486,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
       }, 650);
     } else if (helpStep === 5) {
       // Step 5: Resident taps message notification, reads it & sends a reply
-      isAnimatingRef.current = true;
       setAdminToast(null);
       setReplyText("");
       setMobileComment("");
@@ -549,7 +537,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
       }, 850);
     } else if (helpStep === 6) {
       // Step 6: Admin sends final reply & marks resolved (live update on mobile)
-      isAnimatingRef.current = true;
       setAdminToast(null);
       setMobileNotif(null);
       setMobileComment("");
@@ -604,7 +591,6 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
       });
     } else if (helpStep === 7) {
       // Step 7: Resident rates 5 stars, comments & closes complaint
-      isAnimatingRef.current = true;
       setAdminToast(null);
       setMobileNotif(null);
       setReplyText("");
@@ -680,21 +666,7 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
   const activeMobileTicket = tickets.find((t) => t.id === activeMobileTicketId);
   const selectedTicket = tickets.find((t) => t.id === selectedTicketId);
 
-  const filteredTickets = tickets.filter((ticket) => {
-    const matchesStatus =
-      statusFilter === "All statuses" || ticket.status === statusFilter;
-    const q = searchQuery.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      ticket.title.toLowerCase().includes(q) ||
-      String(ticket.id).toLowerCase().includes(q) ||
-      `#${ticket.id}`.includes(q) ||
-      ticket.flat.toLowerCase().includes(q) ||
-      ticket.category.toLowerCase().includes(q);
-    return matchesStatus && matchesQuery;
-  });
-
-  const totalCount = filteredTickets.length;
+  const totalCount = tickets.length;
   const rangeStart = totalCount === 0 ? 0 : 1;
   const rangeEnd = totalCount;
 
@@ -1270,22 +1242,10 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
 
                     {/* Segmented Tabs: Complaints | Categories */}
                     <div className="pointer-events-none mt-3 inline-flex w-fit items-center rounded-lg border border-slate-200/70 bg-white/60 p-0.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] backdrop-blur-sm">
-                      <span
-                        className={`rounded-md px-3 py-1 text-[11px] font-semibold ${
-                          adminTab === "complaints"
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-600"
-                        }`}
-                      >
+                      <span className="rounded-md bg-white px-3 py-1 text-[11px] font-semibold text-slate-900 shadow-sm">
                         Complaints
                       </span>
-                      <span
-                        className={`rounded-md px-3 py-1 text-[11px] font-semibold ${
-                          adminTab === "categories"
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-600"
-                        }`}
-                      >
+                      <span className="rounded-md px-3 py-1 text-[11px] font-semibold text-slate-600">
                         Categories
                       </span>
                     </div>
@@ -1296,14 +1256,14 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
                         <input
                           type="text"
                           readOnly
-                          value={searchQuery}
+                          value=""
                           placeholder="Search title or #number"
                           className="h-8 w-full max-w-[180px] rounded-lg border border-slate-300/75 bg-white/40 px-2.5 text-[11px] text-slate-800 placeholder-slate-500 backdrop-blur-sm"
                         />
 
                         <div className="relative">
                           <div className="flex h-8 items-center rounded-lg border border-slate-300/75 bg-white/40 py-1 pr-7 pl-2.5 text-[11px] font-medium text-slate-800 backdrop-blur-sm">
-                            {statusFilter}
+                            All statuses
                           </div>
                           <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
                         </div>
@@ -1334,7 +1294,7 @@ export function HelpDeskSection({ onSelectCommunity, controlledStep = 0, onStepC
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-300/50 text-[10.5px]">
-                                {filteredTickets.map((ticket) => (
+                                {tickets.map((ticket) => (
                                   <motion.tr
                                     key={ticket.id}
                                     initial={{ opacity: 0, y: 6 }}

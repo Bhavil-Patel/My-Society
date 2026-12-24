@@ -83,8 +83,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
   const [selectedMobileNotice, setSelectedMobileNotice] = useState(null);
   const [noticeScreen, setNoticeScreen] = useState("detail");
   const [noticesList, setNoticesList] = useState([]);
-  const [noticePage, setNoticePage] = useState(1);
-  const NOTICES_PER_PAGE = 3;
   const [showNewNoticeModal, setShowNewNoticeModal] = useState(false);
 
   // Flow state: "idle" -> "sent" (lock screen) -> "opened" (detail) -> "acted" (list)
@@ -94,7 +92,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
   const noticeModalRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
-  const isAnimatingRef = useRef(false);
   const noticeStep = controlledStep; // 0..5
   const [noticeAutoStep, setNoticeAutoStep] = useState("idle");
   const targetCloseDate = useMemo(() => getFutureIsoDate(7), []);
@@ -122,7 +119,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
   }, []);
 
   const finishCurrentStep = useCallback(() => {
-    isAnimatingRef.current = false;
     onStepComplete?.();
   }, [onStepComplete]);
 
@@ -168,7 +164,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
     };
 
     if (noticeStep === 0) {
-      isAnimatingRef.current = false;
       setNoticeAutoStep("idle");
       setShowNewNoticeModal(false);
       clearNoticeInstant();
@@ -180,7 +175,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
       finishCurrentStep();
     } else if (noticeStep === 1) {
       // 1st scroll: click New Notice & open modal
-      isAnimatingRef.current = true;
       clearNoticeInstant();
       setSentNotice(null);
       setSelectedMobileNotice(null);
@@ -196,7 +190,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
       }, 700);
     } else if (noticeStep === 2) {
       // 2nd scroll: fill Notice form & smoothly scroll modal down
-      isAnimatingRef.current = true;
       setSentNotice(null);
       setSelectedMobileNotice(null);
       setNoticesList([]);
@@ -245,7 +238,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
       });
     } else if (noticeStep === 3) {
       // 3rd scroll: click Post Notice & notify on mobile lock screen
-      isAnimatingRef.current = true;
       fillNoticeInstant();
       setShowNewNoticeModal(true);
       setNoticeAutoStep("click-post");
@@ -266,7 +258,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
       }, 750);
     } else if (noticeStep === 4) {
       // 4th scroll: tap lock screen notification & open notice detail
-      isAnimatingRef.current = true;
       fillNoticeInstant();
       setShowNewNoticeModal(false);
       setSentNotice(demoNoticeObj);
@@ -282,7 +273,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
       }, 750);
     } else if (noticeStep === 5) {
       // 5th scroll: tap back arrow & view pinned Important notice in Notices list
-      isAnimatingRef.current = true;
       fillNoticeInstant();
       setShowNewNoticeModal(false);
       setSentNotice(demoNoticeObj);
@@ -305,12 +295,6 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
   }, [noticeStep, targetCloseDate, demoNoticeObj, clearStepTimers, finishCurrentStep]);
 
   const activeMobileNotice = selectedMobileNotice || sentNotice || noticesList[0];
-  const totalNoticePages = Math.max(1, Math.ceil(noticesList.length / NOTICES_PER_PAGE));
-  const safeNoticePage = Math.min(noticePage, totalNoticePages);
-  const noticeStartIdx = (safeNoticePage - 1) * NOTICES_PER_PAGE;
-  const paginatedNotices = noticesList.slice(noticeStartIdx, noticeStartIdx + NOTICES_PER_PAGE);
-  const noticeRangeStart = noticesList.length === 0 ? 0 : noticeStartIdx + 1;
-  const noticeRangeEnd = Math.min(noticeStartIdx + NOTICES_PER_PAGE, noticesList.length);
 
   return (
     <div className="w-full">
@@ -359,7 +343,7 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
                             </p>
                           </div>
                         ) : (
-                          paginatedNotices.map((item) => (
+                          noticesList.map((item) => (
                             <div
                               key={item.id}
                               className="rounded-xl border border-slate-200/90 bg-white p-3 shadow-xs"
@@ -398,33 +382,15 @@ export function NoticeSection({ onSelectCommunity, controlledStep = 0, onStepCom
                       {noticesList.length > 0 && (
                         <div className="mt-2.5 flex items-center justify-between pt-1 text-[9px] text-slate-500">
                           <span>
-                            {noticeRangeStart}–{noticeRangeEnd} of {noticesList.length}
+                            1–{noticesList.length} of {noticesList.length}
                           </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={safeNoticePage <= 1}
-                              onClick={() => setNoticePage((p) => Math.max(1, p - 1))}
-                              className={`rounded-md border border-slate-200 bg-white px-2 py-0.5 transition ${
-                                safeNoticePage <= 1
-                                  ? "cursor-not-allowed text-slate-400"
-                                  : "font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                              }`}
-                            >
+                          <div className="pointer-events-none flex items-center gap-1.5">
+                            <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-400">
                               &lt; Previous
-                            </button>
-                            <button
-                              type="button"
-                              disabled={safeNoticePage >= totalNoticePages}
-                              onClick={() => setNoticePage((p) => Math.min(totalNoticePages, p + 1))}
-                              className={`rounded-md border border-slate-200 bg-white px-2 py-0.5 transition ${
-                                safeNoticePage >= totalNoticePages
-                                  ? "cursor-not-allowed text-slate-400"
-                                  : "font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-50"
-                              }`}
-                            >
+                            </span>
+                            <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-slate-400">
                               Next &gt;
-                            </button>
+                            </span>
                           </div>
                         </div>
                       )}

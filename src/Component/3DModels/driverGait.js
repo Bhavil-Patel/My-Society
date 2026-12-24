@@ -1,9 +1,6 @@
-/** Foot-planted walk cycle and walking-speed profile for the delivery driver. */
+/** Walking-speed profile for the delivery driver. */
 
-const THIGH = 0.145;
-const SHIN = 0.14;
 const HALF_STEP = 0.12;      // local units, ankle travel either side of the hip
-const FOOT_LIFT = 0.038;     // swing-foot clearance
 const GROUND_Y = 0.2377;     // sin(PITCH): screen-y foreshortening of the ground
 const SIZE = 96;
 
@@ -12,35 +9,6 @@ const RAMP = 0.45;           // seconds to speed up / slow down
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); };
-const TAU = Math.PI * 2;
-
-export function legPose(phase, blend, side) {
-  // 0..1 = stance (foot on ground), 1..2 = swing (foot in the air)
-  const c = ((((phase - Math.PI / 2) % TAU) + TAU) % TAU) / Math.PI;
-  const stance = c <= 1;
-  const u = stance ? c : c - 1;
-
-  // Stance moves back at constant speed, so the foot does not slide
-  const ax = (stance ? 1 - 2 * u : -Math.cos(Math.PI * u)) * HALF_STEP * blend;
-  const toeOff = stance ? clamp((u - 0.7) / 0.3) : 0;
-  const ay = 0.035 + blend * (stance ? 0.012 * toeOff : FOOT_LIFT * Math.sin(Math.PI * u) + 0.012 * (1 - u));
-  const footPitch = blend * (stance
-    ? 0.3 * clamp(1 - u / 0.15) - 0.45 * toeOff
-    : -0.45 + 0.75 * smooth(u));
-
-  // Pelvis: highest at mid-stance, lowest when both feet are down
-  const hipY = 0.035 + 0.2845 - blend * (0.0045 + 0.0244 * Math.sin(phase) ** 2);
-  const hip = [0, hipY, side * 0.034];
-
-  // Two-bone IK, knee bending forward
-  const drop = hipY - ay;
-  const d = Math.min(Math.hypot(ax, drop), THIGH + SHIN - 0.0001);
-  const bend = Math.acos(clamp((THIGH ** 2 + d * d - SHIN ** 2) / (2 * THIGH * d), -1, 1));
-  const thighA = Math.atan2(ax, drop) + bend;
-  const kn = [Math.sin(thighA) * THIGH, hipY - Math.cos(thighA) * THIGH, hip[2]];
-  const an = [ax, ay, hip[2]];
-  return { hip, kn, an, footPitch };
-}
 
 /**
  * Turns a path into a walk with natural speed.

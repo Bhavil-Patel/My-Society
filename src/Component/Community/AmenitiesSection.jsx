@@ -274,7 +274,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
   const mobileDetailRef = useRef(null);
   const stepTimersRef = useRef([]);
   const stepIntervalsRef = useRef([]);
-  const isAnimatingRef = useRef(false);
 
   const amenityStep = controlledStep; // 0..6
   const [autoStep, setAutoStep] = useState("idle");
@@ -333,7 +332,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
   }, []);
 
   const finishCurrentStep = useCallback(() => {
-    isAnimatingRef.current = false;
     onStepComplete?.();
   }, [onStepComplete]);
 
@@ -369,7 +367,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
     };
 
     if (amenityStep === 0) {
-      isAnimatingRef.current = false;
       setAutoStep("idle");
       setAdminTab("amenities");
       setBookings([]);
@@ -386,7 +383,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
       finishCurrentStep();
     } else if (amenityStep === 1) {
       // Step 1: tap Clubhouse card on mobile -> open booking detail
-      isAnimatingRef.current = true;
       setAdminTab("amenities");
       setBookings([]);
       setPaymentStage("idle");
@@ -409,7 +405,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
       }, 700);
     } else if (amenityStep === 2) {
       // Step 2: select tomorrow date, evening slot, type note & tap Book
-      isAnimatingRef.current = true;
       setAdminTab("amenities");
       setBookings([]);
       setPaymentStage("idle");
@@ -449,7 +444,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
       }, 450);
     } else if (amenityStep === 3) {
       // Step 3: GPay bottom sheet slides up -> tap Proceed to pay
-      isAnimatingRef.current = true;
       setupDemoSelection();
       setAdminTab("amenities");
       setBookings([]);
@@ -466,7 +460,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
       }, 650);
     } else if (amenityStep === 4) {
       // Step 4: UPI PIN screen -> auto-type 4 digits & tap submit
-      isAnimatingRef.current = true;
       setupDemoSelection();
       setAdminTab("amenities");
       setBookings([]);
@@ -501,7 +494,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
       schedule(enterNext, 420);
     } else if (amenityStep === 5) {
       // Step 5: Processing spinner -> GPay blue checkmark receipt
-      isAnimatingRef.current = true;
       setupDemoSelection();
       setAdminTab("amenities");
       setMobileView("detail");
@@ -527,7 +519,6 @@ export function AmenitiesSection({ onSelectCommunity, controlledStep = 0, onStep
       }, 650);
     } else if (amenityStep === 6) {
       // Step 6: Tap Done -> Mobile My bookings + Admin Bookings tab live
-      isAnimatingRef.current = true;
       setupDemoSelection();
       setBookings([demoBookingObj]);
       setPaymentStage("gpay-success");

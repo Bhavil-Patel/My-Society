@@ -60,16 +60,6 @@ body {
   animation: float-gentle 2.8s var(--ease-smooth) infinite;
 }
 
-/* Subtle breathing glow for active pills, dots & ambient orbs */
-@keyframes soft-pulse-glow {
-  0%, 100% { opacity: 0.75; transform: scale3d(1, 1, 1); }
-  50% { opacity: 1; transform: scale3d(1.06, 1.06, 1); }
-}
-
-.animate-soft-pulse-glow {
-  animation: soft-pulse-glow 2.4s ease-in-out infinite;
-}
-
 /* Slow ambient orb drift for dark section backdrops */
 @keyframes ambient-breathe {
   0%, 100% { opacity: 0.18; transform: translate3d(-50%, 0, 0) scale(1); }
@@ -103,7 +93,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-float-gentle,
-  .animate-soft-pulse-glow,
   .animate-ambient-breathe {
     animation: none;
   }

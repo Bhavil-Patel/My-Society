@@ -2,7 +2,7 @@
  * Resident Man: renders the rigged FBX with Three.js (toon shaded) onto a 2D canvas.
  *
  *   await preloadResidentMan3D("/models/Male_Sitting_Pose.fbx");
- *   drawResidentMan3D(ctx, { x, y, yaw, scale, pose, headTurn, phoneAction, phoneTarget, time, shadow });
+ *   drawResidentMan3D(ctx, { x, y, yaw, scale, headTurn, phoneAction, phoneTarget, time });
  *
  * (x, y) is the floor anchor. Returns false while the model is still loading,
  * otherwise returns { hand } with the phone-holding hand position in canvas coordinates.
@@ -107,7 +107,6 @@ function buildRig(model) {
     model.traverse((o) => o.isBone && list.push([o, o.position.clone(), o.quaternion.clone()]));
     return list;
   };
-  const standingPose = snapshot(); // rest (T) pose
   const mixer = new THREE.AnimationMixer(model);
   mixer.clipAction(model.animations.find((a) => a.duration > 0)).play();
   mixer.setTime(0);
@@ -134,7 +133,7 @@ function buildRig(model) {
   scene.add(phone);
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  return { model, holder, scene, camera, renderer, body, eyes, parts, bone, standingPose, seatedPose, grip, phone, colorKey: "" };
+  return { model, holder, scene, camera, renderer, body, eyes, parts, bone, seatedPose, grip, phone, colorKey: "" };
 }
 
 function paint(colors) {
@@ -261,36 +260,24 @@ function reachPhone(phoneAction, phoneTarget, dir) {
   return hand;
 }
 
-function applyPose({ standing, yaw, headTurn, phoneAction, phoneTarget, time }) {
+function applyPose({ yaw, headTurn, phoneAction, phoneTarget, time }) {
   rig.phone.visible = false;
-  for (const [b, p, q] of standing ? rig.standingPose : rig.seatedPose) {
+  for (const [b, p, q] of rig.seatedPose) {
     b.position.copy(p);
     b.quaternion.copy(q);
   }
   // yaw 0 = facing screen-right, negative = turned toward the viewer
   rig.holder.rotation.set(0, yaw + Math.PI / 2, 0);
-  rig.model.position.z = standing ? 0 : -12;
+  rig.model.position.z = -12;
   const dir = Math.cos(yaw) >= 0 ? 1 : -1;
   const X = new THREE.Vector3(1, 0, 0).applyQuaternion(rig.holder.quaternion);
   const Y = new THREE.Vector3(0, 1, 0);
 
-  if (standing) {
-    for (const [side, s] of [["Left", 1], ["Right", -1]]) {
-      const arm = rig.bone(side + "Arm");
-      rig.holder.updateMatrixWorld(true);
-      const down = rig.holder.localToWorld(new THREE.Vector3(s * 26, 70, 0));
-      aim(arm, rig.bone(side + "Hand"), down);
-    }
-  }
-
   // idle motion
   turn(rig.bone("Spine1"), X, Math.sin(time * 2.0) * 0.015);
   turn(rig.bone("Head"), Y, clamp(headTurn, -1, 1) * 0.55 * dir + Math.sin(time * 0.55) * 0.05);
-  let activeHand = null;
-  if (!standing) {
-    turn(rig.bone("LeftFoot"), X, Math.sin(time * 1.4) * 0.08);
-    if (phoneAction > 0.01) activeHand = reachPhone(phoneAction, phoneTarget, dir);
-  }
+  turn(rig.bone("LeftFoot"), X, Math.sin(time * 1.4) * 0.08);
+  const activeHand = phoneAction > 0.01 ? reachPhone(phoneAction, phoneTarget, dir) : null;
 
   // blink: jump to the closed-eye cell of the face atlas
   const closed = time % 4.4 < 0.13 || time % 7.6 < 0.12;
@@ -303,12 +290,10 @@ export function drawResidentMan3D(ctx, {
   y,
   yaw = -Math.PI * 0.36,
   scale = 1,
-  pose = "seated",
   headTurn = 0,
   phoneAction = 0,
   phoneTarget = null,
   time = 0,
-  shadow = false,
   shirtPal = ["#518ba8", "#3f7894", "#29566d"],
   pantsPal = ["#2f4f66", "#203b4e", "#132634"],
   skinPal = ["#f7c296", "#f0ab75", "#d4824c"],
@@ -320,31 +305,15 @@ export function drawResidentMan3D(ctx, {
     preloadResidentMan3D().catch((e) => console.error("Resident model failed to load", e));
     return false;
   }
-  const standing = pose !== "seated";
   const size = 140 * scale;
   const ppu = size / UNIT;
-
-  if (shadow) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(1, 0.25);
-    const r = size * 0.55;
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-    g.addColorStop(0, "rgba(15, 25, 35, 0.25)");
-    g.addColorStop(1, "rgba(15, 25, 35, 0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
 
   paint({
     skin: skinPal[1], shirt: shirtPal[1], hood: shirtPal[2], cuff: shirtPal[2], bag: "#3b4a5c",
     pants: pantsPal[1], shoe: slipperPal[1], hair: hairPal[1], cap: capPal[1],
     glasses: "#161c24", string: "#f4f6f8",
   });
-  const activeHand = applyPose({ standing, yaw, headTurn, phoneAction, phoneTarget, time });
+  const activeHand = applyPose({ yaw, headTurn, phoneAction, phoneTarget, time });
 
   const w = (VIEW.right - VIEW.left) * ppu;
   const h = (VIEW.top - VIEW.bottom) * ppu;

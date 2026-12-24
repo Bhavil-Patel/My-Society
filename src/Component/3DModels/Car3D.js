@@ -11,7 +11,6 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const PLATE = "MH 12 AB 4026"; // change the number here
-const PAINT = null;           // null = the model's own colour, or e.g. 0x050506 for black
 const LENGTH = 2.4;            // car length in scene units
 // Driver's gullwing door, in car space: front is +x, up is +y, driver side is +z
 const DOOR = { x0: -.42, x1: .13, y0: .17, z0: .17 };
@@ -87,7 +86,6 @@ function build(model) {
   const c = box.getCenter(new THREE.Vector3());
   model.position.set(-c.x, -box.min.y, 0);
   car.add(model);
-  if (PAINT !== null) model.getObjectByName("chassis_carpaint").traverse((o) => o.isMesh && o.material.color.set(PAINT));
   car.updateMatrixWorld(true);
   const node = (name) => model.getObjectByName(name);
   const meshesIn = (name) => { const out = []; node(name)?.traverse((o) => o.isMesh && out.push(o)); return out; };
@@ -116,8 +114,7 @@ function build(model) {
   const red = lamp("lights_brakes", 0x555555);
   lamp("lights_position_back", 0xffffff);
   const white = lamp("lights_position_front_and_back", 0xffffff);
-  const reverse = lamp("lights_reverse", 0xffffff);
-  reverse.meshes.forEach((o) => (o.visible = false));
+  lamp("lights_reverse", 0xffffff).meshes.forEach((o) => (o.visible = false));
 
   // number plates: hide the originals and fit ours in the same spots
   const plates = meshesIn("chassis_licenseplate");
