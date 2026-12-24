@@ -1087,7 +1087,7 @@ export function drawResidentHome3D(ctx, wCss, hCss, {
   }
   ctx.restore();
 
-  /* ---------- Wide Low-Profile U-Shaped Sectional, Resident Man & Phone ---------- */
+  /* ---------- Sofa, Resident Man & Phone ---------- */
   const sofaYaw = -Math.PI / 2;
   const sofaScale = 1.24 * s;
   const sofaX = X(720);
@@ -1095,11 +1095,11 @@ export function drawResidentHome3D(ctx, wCss, hCss, {
 
   drawSofa3D(ctx, { x: sofaX, y: sofaY, yaw: sofaYaw, scale: sofaScale });
 
-  // Man seated naturally on the center cushion, phone resting beside him within arm's reach
   const manPos = project(0.05, 0, 0.42, sofaYaw, sofaX, sofaY, 140 * sofaScale);
   const manScale = 1.16 * s;
   const manSize = 140 * manScale;
-  const seat = project(0.14, 0.422, -0.18, sofaYaw, sofaX, sofaY, 140 * sofaScale);
+  // Resting spot moved closer so he can reach it (was z = -0.29)
+  const seat = project(0.28, 0.422, 0.02, sofaYaw, sofaX, sofaY, 140 * sofaScale);
   const phoneTarget = {
     ux: (seat.sx - manPos.sx) / manSize,
     uy: (manPos.sy - seat.sy) / (COS_P * manSize),
@@ -1117,33 +1117,23 @@ export function drawResidentHome3D(ctx, wCss, hCss, {
     time,
   });
 
-  // Phone rests on cushion until hand reaches it (0.34), then follows hand arc up to viewing pose
-  const smooth01 = (v) => {
-    const t = clamp(v, 0, 1);
-    return t * t * (3 - 2 * t);
-  };
-  const liftT = smooth01((phoneAction - 0.34) / 0.36);
-  const tapT = phoneAction > 0.76 ? Math.sin(clamp((phoneAction - 0.76) / 0.2, 0, 1) * Math.PI) : 0;
-  const holdUx = 0.38;
-  const holdUy = 0.94 - tapT * 0.018;
-  const phoneUx = lerp(phoneTarget.ux, holdUx, liftT);
-  const phoneUy = lerp(phoneTarget.uy, holdUy, liftT) + Math.sin(liftT * Math.PI) * 0.06;
+  // 2D phone only while resting; after the grab, the 3D phone in his hand takes over
+  if (phoneAction < 0.34) {
+    drawPhone3D(ctx, {
+      x: seat.sx,
+      y: seat.sy,
+      yaw: sofaYaw - 0.16,
+      scale: 0.52 * s,
+      notified,
+      pulsePhase,
+      vibratePhase,
+    });
+  }
 
-  drawPhone3D(ctx, {
-    x: manPos.sx + phoneUx * manSize,
-    y: manPos.sy - phoneUy * COS_P * manSize,
-    yaw: lerp(sofaYaw - 0.16, sofaYaw + 0.22, liftT),
-    tilt: liftT,
-    scale: 0.88 * s,
-    notified,
-    pulsePhase,
-    vibratePhase,
-  });
-
-  /* ---------- Round Matte-Black Coffee Table (centered on rug) ---------- */
+  /* ---------- Coffee Table ---------- */
   drawCoffeeTable(ctx, k, 720, 636, s);
 
-  /* ---------- Cinematic Film Grade: fine grain & dark vignette ---------- */
+  /* ---------- Film grain & vignette ---------- */
   if (typeof document !== "undefined") {
     if (!grain) {
       grain = document.createElement("canvas");
