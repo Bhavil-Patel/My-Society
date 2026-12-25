@@ -4,6 +4,7 @@ import './App.css';
 import Navbar from './Component/Common/Navbar';
 import Strip from './Component/Common/Strip';
 import WhatsAppFloat from './Component/Common/WhatsAppFloat';
+import AutoScrollFloat from './Component/Common/AutoScrollFloat';
 import LandingPage from './Component/Intro/LandingPage';
 import Hero from './Component/Hero/Hero';
 import Community from './Component/Community';
@@ -387,6 +388,12 @@ function App() {
           />
           <Customization />
         </main>
+        <AutoScrollFloat
+          introDone={introDone}
+          navUnlockTrigger={navUnlockTrigger}
+          onRestartFromTop={() => handleNavigate('top', '#top')}
+          onNavigateSection={handleNavigate}
+        />
         <WhatsAppFloat />
         <Strip />
         <LandingPage
