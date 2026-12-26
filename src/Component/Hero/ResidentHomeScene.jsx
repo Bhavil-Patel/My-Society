@@ -54,7 +54,7 @@ export const ResidentHomeScene = forwardRef(function ResidentHomeScene(
       }
 
       if (wCss && hCss) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
         const w = Math.round(wCss * dpr);
         const h = Math.round(hCss * dpr);
         if (canvas.width !== w || canvas.height !== h) {

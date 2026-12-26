@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { MotionConfig, motion, useScroll, useSpring } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import './App.css';
 import Navbar from './Component/Common/Navbar';
+import ScrollProgressBar from './Component/Common/ScrollProgressBar';
 import Strip from './Component/Common/Strip';
 import WhatsAppFloat from './Component/Common/WhatsAppFloat';
 import AutoScrollFloat from './Component/Common/AutoScrollFloat';
@@ -26,25 +27,9 @@ const CAR_MODEL_URL = '/models/mercedes-benz_sls_amg_coupe_black_series.glb';
 const RESIDENT_MODEL_URL = '/models/Male Sitting Pose.fbx';
 const LOAD_SAFETY_TIMEOUT_MS = 12000;
 
-function ScrollProgressBar() {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 32,
-    restDelta: 0.001,
-  });
-
-  return (
-    <motion.div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2.5px] origin-left bg-gradient-to-r from-[#0fa3a8] via-[#8ff3e4] to-[#ff7a59] shadow-[0_0_12px_rgba(143,243,228,0.45)]"
-      style={{ scaleX }}
-    />
-  );
-}
-
 function App() {
   const [heroScrolled, setHeroScrolled] = useState(false);
+  const [heroProgress, setHeroProgress] = useState(0);
   const [sectionsLoaded, setSectionsLoaded] = useState(false);
   const [introDone, setIntroDone] = useState(false);
   const [navUnlockTrigger, setNavUnlockTrigger] = useState(0);
@@ -371,11 +356,12 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div id="top" className="App min-h-screen bg-[#021516] text-white">
-        <ScrollProgressBar />
+        <ScrollProgressBar visible={introDone} heroProgress={heroProgress} />
         <Navbar forceScrolled={heroScrolled} onNavigate={handleNavigate} />
         <main>
           <Hero
             onScrollStateChange={setHeroScrolled}
+            onHeroProgressChange={setHeroProgress}
             introDone={introDone}
             navUnlockTrigger={navUnlockTrigger}
             customizationJumpTrigger={customizationJumpTrigger}

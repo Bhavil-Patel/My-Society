@@ -13,11 +13,11 @@ export const VehicleLogHighlight = forwardRef(function VehicleLogHighlight(
   return (
     <div
       ref={ref}
-      className="pointer-events-none absolute inset-x-3 top-[68px] z-20 mx-auto w-[min(94vw,380px)] opacity-0 sm:inset-x-auto sm:top-auto sm:bottom-14 sm:left-4 sm:mx-0 sm:w-[min(45vw,320px)] lg:inset-y-0 lg:left-6 lg:my-auto lg:h-fit lg:w-[min(28vw,340px)] xl:left-14"
+      className="pointer-events-none absolute inset-x-3 top-[68px] z-20 mx-auto w-[min(94vw,380px)] opacity-0 will-change-[transform,opacity] sm:inset-x-auto sm:top-auto sm:bottom-14 sm:left-4 sm:mx-0 sm:w-[min(45vw,320px)] lg:inset-y-0 lg:left-6 lg:my-auto lg:h-fit lg:w-[min(28vw,340px)] xl:left-14"
       aria-live="polite"
     >
       <div
-        className={`glass-rim-dark overflow-hidden rounded-2xl border bg-[#021516]/90 p-3 text-white backdrop-blur-xl transition-[border-color,box-shadow] duration-500 sm:p-4 lg:p-5 ${
+        className={`glass-rim-dark overflow-hidden rounded-2xl border bg-[#021516]/95 p-3 text-white backdrop-blur-md transition-[border-color,box-shadow] duration-500 sm:p-4 lg:p-5 ${
           isVerified
             ? "border-[#8ff3e4]/75 shadow-[0_24px_60px_rgba(2,21,22,0.55),0_0_26px_rgba(143,243,228,0.22)]"
             : "border-[#8ff3e4]/40"
@@ -48,7 +48,7 @@ export const VehicleLogHighlight = forwardRef(function VehicleLogHighlight(
 
         {/* Live auto-log entry preview */}
         <div
-          className={`mt-2.5 rounded-xl border p-2.5 transition-all duration-300 sm:mt-3.5 sm:p-3 ${
+          className={`mt-2.5 rounded-xl border p-2.5 transition-[border-color,background-color,box-shadow] duration-300 sm:mt-3.5 sm:p-3 ${
             isVerified
               ? "border-[#8ff3e4]/75 bg-[#0fa3a8]/20 shadow-[0_0_24px_rgba(15,163,168,0.3)]"
               : "border-white/15 bg-[#052a2c]/70"

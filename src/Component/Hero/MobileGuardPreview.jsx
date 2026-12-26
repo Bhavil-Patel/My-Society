@@ -28,7 +28,7 @@ export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
   return (
     <div
       ref={ref}
-      className="pointer-events-none absolute inset-x-3 bottom-12 z-20 mx-auto w-[min(78vw,270px)] opacity-0 sm:inset-x-auto sm:right-5 sm:bottom-14 sm:mx-0 sm:w-[270px] lg:inset-y-0 lg:right-8 lg:my-auto lg:h-fit lg:w-[285px] xl:right-14"
+      className="pointer-events-none absolute inset-x-3 bottom-12 z-20 mx-auto w-[min(78vw,270px)] opacity-0 will-change-[transform,opacity] sm:inset-x-auto sm:right-5 sm:bottom-14 sm:mx-0 sm:w-[270px] lg:inset-y-0 lg:right-8 lg:my-auto lg:h-fit lg:w-[285px] xl:right-14"
       aria-live="polite"
     >
       <MobilePhoneFrame battery="73%" darkStatusBar={false} className="!w-full">
@@ -88,10 +88,14 @@ export const MobileGuardPreview = forwardRef(function MobileGuardPreview(
                           ? "Detected: MH12AB4026"
                           : "Point the camera at the number plate"}
                     </div>
-                    <div
-                      className="pointer-events-none absolute inset-x-5 h-0.5 bg-gradient-to-r from-transparent via-[#8ff3e4] to-transparent shadow-[0_0_12px_#8ff3e4]"
-                      style={{ top: `${26 + scanProgress * 46}%` }}
-                    />
+                    <div className="pointer-events-none absolute inset-x-5 inset-y-0 overflow-hidden">
+                      <div
+                        className="relative h-full w-full will-change-transform"
+                        style={{ transform: `translate3d(0, ${26 + scanProgress * 46}%, 0)` }}
+                      >
+                        <div className="h-0.5 w-full bg-gradient-to-r from-transparent via-[#8ff3e4] to-transparent shadow-[0_0_12px_#8ff3e4]" />
+                      </div>
+                    </div>
                   </>
                 )}
               </div>

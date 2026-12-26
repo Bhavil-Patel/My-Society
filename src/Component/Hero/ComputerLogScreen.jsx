@@ -109,7 +109,7 @@ export const ComputerLogScreen = forwardRef(function ComputerLogScreen(
   return (
     <div
       ref={ref}
-      className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#021516]/35 px-3 pt-14 opacity-0 backdrop-blur-xl backdrop-saturate-150 sm:px-6 sm:pt-0"
+      className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#021516]/55 px-3 pt-14 opacity-0 backdrop-blur-md will-change-[transform,opacity] sm:px-6 sm:pt-0"
       aria-live="polite"
     >
       <ComputerMonitorFrame>

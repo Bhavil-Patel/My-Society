@@ -27,6 +27,8 @@ export function useGateDrive({
     mobileCanvasRef,
     residentHomeRef,
     onScrollStateChange,
+    onChapterEnd,
+    onChapterPrev,
     selectedRole = "resident",
     introDone = true,
     navUnlockTrigger = 0,
@@ -35,6 +37,10 @@ export function useGateDrive({
 }) {
     const onChangeRef = useRef(onScrollStateChange);
     onChangeRef.current = onScrollStateChange;
+    const onChapterEndRef = useRef(onChapterEnd);
+    onChapterEndRef.current = onChapterEnd;
+    const onChapterPrevRef = useRef(onChapterPrev);
+    onChapterPrevRef.current = onChapterPrev;
     const roleRef = useRef(selectedRole);
     roleRef.current = selectedRole;
     const introDoneRef = useRef(introDone);
@@ -101,7 +107,7 @@ export function useGateDrive({
     // Restart Hero animation from the beginning when clicking the logo or "Smart Gate"
     useEffect(() => {
         if (restartTrigger > 0) {
-            restartRef.current?.();
+            restartRef.current?.("resident");
         }
     }, [restartTrigger]);
 
@@ -196,7 +202,7 @@ export function useGateDrive({
         const getEffectiveCanvasDpr = (wCss, hCss) => {
             const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
             const { cameraZoom } = getZoomLevels();
-            // Match the backing store to CSS zoom so the car and plate stay sharp when zoomed in
+            // Match the backing store to CSS zoom so the car and plate stay razor sharp when zoomed in
             const desiredDpr = Math.min(baseDpr * cameraZoom, 3);
             const maxDim = 4096;
             const dimCapDpr = Math.min(maxDim / wCss, maxDim / hCss);
@@ -829,35 +835,41 @@ export function useGateDrive({
         };
 
         const gCtx = gsap.context(() => {
-            const loop = { repeat: -1, yoyo: true, ease: "sine.inOut" };
+            const loop = { repeat: -1, yoyo: true, ease: "sine.inOut", force3D: true };
             gsap.to(".hero-cloud-1", { x: 75, duration: 32, ...loop });
             gsap.to(".hero-cloud-2", { x: -65, duration: 38, ...loop });
             gsap.to(".hero-cloud-3", { x: 52, duration: 44, ...loop });
             gsap.to(".hero-sun-halo", { scale: 1.09, opacity: 0.92, duration: 6.5, ...loop });
             gsap.from(".hero-copy-item", {
-                y: 18,
+                y: 16,
                 opacity: 0,
-                duration: 0.75,
-                stagger: 0.1,
+                duration: 0.65,
+                stagger: 0.08,
                 delay: reduce ? 0 : 2.8,
                 ease: "power3.out",
+                force3D: true,
             });
 
-            gsap.set(sceneRef.current, { transformOrigin: "0 0", ...getCarFocusTransform(carState) });
+            gsap.set(sceneRef.current, {
+                transformOrigin: "0 0",
+                force3D: true,
+                willChange: "transform",
+                ...getCarFocusTransform(carState),
+            });
             if (reduce) {
                 setHeroComplete(true);
                 setScrollProgress(1);
                 return;
             }
 
-            gsap.set(previewRef.current, { opacity: 0, y: 20, scale: 0.94 });
-            gsap.set(logCardRef.current, { opacity: 0, x: -24, scale: 0.96 });
-            gsap.set(computerRef.current, { opacity: 0, y: 24, scale: 0.92 });
+            gsap.set(previewRef.current, { opacity: 0, y: 20, scale: 0.94, force3D: true, willChange: "transform, opacity" });
+            gsap.set(logCardRef.current, { opacity: 0, x: -24, scale: 0.96, force3D: true, willChange: "transform, opacity" });
+            gsap.set(computerRef.current, { opacity: 0, y: 24, scale: 0.94, force3D: true, willChange: "transform, opacity" });
             if (mobileRef?.current) {
-                gsap.set(mobileRef.current, { opacity: 0, y: 20, scale: 0.92 });
+                gsap.set(mobileRef.current, { opacity: 0, y: 20, scale: 0.94, force3D: true, willChange: "transform, opacity" });
             }
             if (residentHomeRef?.current) {
-                gsap.set(residentHomeRef.current, { opacity: 0 });
+                gsap.set(residentHomeRef.current, { opacity: 0, willChange: "opacity" });
             }
 
             let stage = 0; // 0 = initial, 1 = driving/at gate, 2 = camera zoom + ANPR preview
@@ -2294,6 +2306,9 @@ export function useGateDrive({
                     (roleRef.current === "service-partner" && stage === 4 && !serviceHandoverTl.isActive() && serviceHandoverTl.progress() >= 1) ||
                     (roleRef.current === "visitor" && stage === 4 && !visitorApprovedTl.isActive() && visitorApprovedTl.progress() >= 1)
                 ) {
+                    if (onChapterEndRef.current?.(roleRef.current)) {
+                        return;
+                    }
                     markHeroComplete(true);
                     leavingHeroUntil = performance.now() + 1400;
                     if (leavingHeroTimer) clearTimeout(leavingHeroTimer);
@@ -2361,6 +2376,11 @@ export function useGateDrive({
                     onChangeRef.current?.(false);
                     applyDriveSpeed();
                     driveTl.reverse();
+                } else if (stage === 0) {
+                    if (driveTl.isActive() || performance.now() < scrollUpCooldownUntil) return;
+                    if (onChapterPrevRef.current?.(roleRef.current)) {
+                        return;
+                    }
                 }
             };
 

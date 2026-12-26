@@ -341,8 +341,8 @@ export default function Community({
                     {checked && (
                       <motion.span
                         layoutId="community-active-pill"
-                        transition={{ type: "spring", stiffness: 360, damping: 32 }}
-                        className="pointer-events-none absolute inset-0 rounded-full bg-[#0fa3a8]"
+                        transition={{ type: "spring", stiffness: 320, damping: 30, mass: 0.7 }}
+                        className="pointer-events-none absolute inset-0 rounded-full bg-[#0fa3a8] will-change-transform"
                       />
                     )}
                     <input
@@ -367,7 +367,7 @@ export default function Community({
             >
               <div className="h-1 w-40 overflow-hidden rounded-full bg-white/10 sm:w-52">
                 <motion.div
-                  className="h-full origin-left rounded-full bg-gradient-to-r from-[#0fa3a8] via-[#5ce1d6] to-[#8ff3e4] shadow-[0_0_12px_rgba(143,243,228,0.55)]"
+                  className="h-full origin-left rounded-full bg-gradient-to-r from-[#0fa3a8] via-[#5ce1d6] to-[#8ff3e4] shadow-[0_0_12px_rgba(143,243,228,0.55)] will-change-transform"
                   animate={{
                     scaleX: Math.max(0.04, (seqIndex + 1) / SEQUENCE_STEPS.length),
                   }}
@@ -393,8 +393,8 @@ export default function Community({
                   initial={{ opacity: 0, y: 14, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -12, scale: 0.99 }}
-                  transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                  className="will-change-transform"
+                  transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                  className="will-change-[transform,opacity]"
                 >
                   {selectedCommunity === "poll" && (
                     <PollSection

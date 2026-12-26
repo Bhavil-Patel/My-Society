@@ -244,7 +244,7 @@ export default function Navbar({
                   className="h-9 w-9 rounded-full object-contain transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-[8deg] group-hover:scale-105"
                 />
                 <div
-                  className={`overflow-hidden whitespace-nowrap transition-all duration-500 ease-out ${isScrolled
+                  className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${isScrolled
                     ? "max-w-0 opacity-0 md:max-w-0"
                     : "max-w-[160px] opacity-100"
                     }`}
@@ -299,7 +299,7 @@ export default function Navbar({
                       {item.label}
                       <span
                         aria-hidden="true"
-                        className={`pointer-events-none absolute bottom-1 left-1/2 h-[3px] w-[3px] -translate-x-1/2 rounded-full bg-[#8ff3e4] shadow-[0_0_8px_rgba(143,243,228,0.9)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${activeId === item.id ? "scale-100 opacity-100" : "scale-0 opacity-0"}`}
+                        className={`pointer-events-none absolute bottom-1 left-1/2 h-[3px] w-[3px] -translate-x-1/2 rounded-full bg-[#8ff3e4] shadow-[0_0_8px_rgba(143,243,228,0.9)] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${activeId === item.id ? "scale-100 opacity-100" : "scale-0 opacity-0"}`}
                       />
                     </a>
                   </li>
@@ -333,18 +333,9 @@ export default function Navbar({
                   onClick={() => setMobileOpen((prev) => !prev)}
                   className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8ff3e4]/70 md:hidden"
                 >
-                  <span
-                    className={`absolute h-[2px] w-[18px] rounded-full bg-current transition-all duration-300 ${mobileOpen ? "rotate-45" : "-translate-y-[6px]"
-                      }`}
-                  />
-                  <span
-                    className={`absolute h-[2px] w-[18px] rounded-full bg-current transition-all duration-300 ${mobileOpen ? "scale-x-0 opacity-0" : "opacity-100"
-                      }`}
-                  />
-                  <span
-                    className={`absolute h-[2px] w-[18px] rounded-full bg-current transition-all duration-300 ${mobileOpen ? "-rotate-45" : "translate-y-[6px]"
-                      }`}
-                  />
+                  <span className={`absolute h-[2px] w-[18px] rounded-full bg-current transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${mobileOpen ? "rotate-45" : "-translate-y-[6px]"}`} />
+                  <span className={`absolute h-[2px] w-[18px] rounded-full bg-current transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${mobileOpen ? "scale-x-0 opacity-0" : "opacity-100"}`} />
+                  <span className={`absolute h-[2px] w-[18px] rounded-full bg-current transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${mobileOpen ? "-rotate-45" : "translate-y-[6px]"}`} />
                 </button>
               </div>
             </nav>
@@ -363,7 +354,7 @@ export default function Navbar({
                   {NAV_ITEMS.map((item, i) => (
                     <li
                       key={item.id}
-                      className={`transition-all duration-500 ease-out ${mobileOpen
+                      className={`transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${mobileOpen
                         ? "translate-y-0 opacity-100"
                         : "-translate-y-2 opacity-0"
                         }`}

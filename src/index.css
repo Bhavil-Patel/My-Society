@@ -58,6 +58,7 @@ body {
 
 .animate-float-gentle {
   animation: float-gentle 2.8s var(--ease-smooth) infinite;
+  will-change: transform;
 }
 
 /* Slow ambient orb drift for dark section backdrops */
@@ -68,6 +69,7 @@ body {
 
 .animate-ambient-breathe {
   animation: ambient-breathe 9s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 /* Slow living gradient flow for headline accent words */
@@ -120,6 +122,7 @@ body {
 
 .animate-soft-halo {
   animation: soft-halo 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 /* Subtle architectural dot grid for dark sections */

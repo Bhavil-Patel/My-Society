@@ -119,9 +119,10 @@ export default function AutoScrollFloat({
 
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 30,
-    restDelta: 0.001,
+    stiffness: 150,
+    damping: 28,
+    mass: 0.4,
+    restDelta: 0.0002,
   });
 
   // Brief gentle glow + one-time dismissible hint right after intro finishes
@@ -688,7 +689,7 @@ export default function AutoScrollFloat({
               aria-label="Expand tour controls"
               aria-expanded={false}
               title="More controls"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#8ff3e4]/25 bg-[#031d1f]/90 text-[#8ff3e4]/85 shadow-[0_6px_18px_rgba(0,0,0,0.42)] backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[#8ff3e4]/60 hover:bg-[#073a3d] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8ff3e4]/80"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#8ff3e4]/25 bg-[#031d1f]/90 text-[#8ff3e4]/85 shadow-[0_6px_18px_rgba(0,0,0,0.42)] backdrop-blur-md transition-[transform,background-color,border-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-105 hover:border-[#8ff3e4]/60 hover:bg-[#073a3d] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8ff3e4]/80"
             >
               <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.5} />
             </button>
@@ -712,7 +713,7 @@ export default function AutoScrollFloat({
       >
         {/* Subtle hover tooltip when collapsed and onboarding hint isn't shown */}
         {!isExpanded && !pausedReason && !showHint && (
-          <span className="pointer-events-none absolute right-[calc(100%+44px)] hidden -translate-x-1 whitespace-nowrap rounded-full border border-white/15 bg-[#021516]/94 px-3 py-1.5 text-xs font-bold text-white opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.4)] backdrop-blur-md transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0 group-hover:opacity-100 sm:block">
+          <span className="pointer-events-none absolute right-[calc(100%+44px)] hidden -translate-x-1 whitespace-nowrap rounded-full border border-white/15 bg-[#021516]/94 px-3 py-1.5 text-xs font-bold text-white opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.4)] backdrop-blur-md transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0 group-hover:opacity-100 sm:block">
             {tooltipText}
           </span>
         )}
