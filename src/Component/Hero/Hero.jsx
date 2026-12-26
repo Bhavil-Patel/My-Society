@@ -100,6 +100,7 @@ const Grad = ({ id, stops, to = [0, 1], radial, c }) => {
 export default function Hero({
   onScrollStateChange,
   onHeroProgressChange,
+  onFirstDriveComplete,
   introDone = true,
   navUnlockTrigger = 0,
   customizationJumpTrigger = 0,
@@ -200,6 +201,7 @@ export default function Hero({
     mobileCanvasRef,
     residentHomeRef,
     onScrollStateChange,
+    onFirstDriveComplete,
     onChapterEnd: handleChapterEnd,
     onChapterPrev: handleChapterPrev,
     selectedRole,

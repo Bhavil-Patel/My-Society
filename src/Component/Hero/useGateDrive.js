@@ -27,6 +27,7 @@ export function useGateDrive({
     mobileCanvasRef,
     residentHomeRef,
     onScrollStateChange,
+    onFirstDriveComplete,
     onChapterEnd,
     onChapterPrev,
     selectedRole = "resident",
@@ -37,6 +38,8 @@ export function useGateDrive({
 }) {
     const onChangeRef = useRef(onScrollStateChange);
     onChangeRef.current = onScrollStateChange;
+    const onFirstDriveCompleteRef = useRef(onFirstDriveComplete);
+    onFirstDriveCompleteRef.current = onFirstDriveComplete;
     const onChapterEndRef = useRef(onChapterEnd);
     onChapterEndRef.current = onChapterEnd;
     const onChapterPrevRef = useRef(onChapterPrev);
@@ -164,7 +167,13 @@ export function useGateDrive({
         const previewAnim = { t: 0 };
         const mobileAnim = { t: 0 };
 
-        const getWorldMetrics = () => {
+        let cachedMetrics = { vw: 1440, vh: 900, s: 1, worldW: 1440, worldH: 900 };
+        let cachedZoomLevels = { carZoom: 1.26, cameraZoom: 2.15, isMobile: false, isTablet: false };
+        let cachedCanvasCssW = 0;
+        let cachedCanvasCssH = 0;
+        let cachedCanvasDpr = 1;
+
+        const computeWorldMetrics = () => {
             const root = rootRef.current;
             const vw = root?.clientWidth || window.innerWidth;
             const vh = root?.clientHeight || window.innerHeight;
@@ -174,21 +183,7 @@ export function useGateDrive({
             return { vw, vh, s, worldW, worldH };
         };
 
-        const syncSceneSize = () => {
-            const scene = sceneRef.current;
-            if (!scene) return;
-            const { worldW, worldH } = getWorldMetrics();
-            scene.style.width = `${worldW}px`;
-            scene.style.height = `${worldH}px`;
-        };
-
-        const drawVehicle3D = (targetCtx, state) =>
-            roleRef.current === "service-partner"
-                ? drawBike3D(targetCtx, { plateNumber: "MH 12 AZ 2048", ...state })
-                : drawCar3D(targetCtx, state);
-
-        const getZoomLevels = () => {
-            const { vw } = getWorldMetrics();
+        const computeZoomLevels = (vw) => {
             const isMobile = vw < 640;
             const isTablet = vw >= 640 && vw < 1024;
             return {
@@ -201,7 +196,7 @@ export function useGateDrive({
 
         const getEffectiveCanvasDpr = (wCss, hCss) => {
             const baseDpr = Math.min(window.devicePixelRatio || 1, 2);
-            const { cameraZoom } = getZoomLevels();
+            const { cameraZoom } = cachedZoomLevels;
             // Match the backing store to CSS zoom so the car and plate stay razor sharp when zoomed in
             const desiredDpr = Math.min(baseDpr * cameraZoom, 3);
             const maxDim = 4096;
@@ -209,17 +204,43 @@ export function useGateDrive({
             return Math.max(1, Math.min(desiredDpr, dimCapDpr));
         };
 
-        const renderCanvas = () => {
-            const wCss = canvas.clientWidth;
-            const hCss = canvas.clientHeight;
-            if (!wCss || !hCss) return;
-            const dpr = getEffectiveCanvasDpr(wCss, hCss);
-            const w = Math.round(wCss * dpr);
-            const h = Math.round(hCss * dpr);
-            if (canvas.width !== w || canvas.height !== h) {
-                canvas.width = w;
-                canvas.height = h;
+        const syncSceneSize = () => {
+            const scene = sceneRef.current;
+            cachedMetrics = computeWorldMetrics();
+            cachedZoomLevels = computeZoomLevels(cachedMetrics.vw);
+            if (scene) {
+                scene.style.width = `${cachedMetrics.worldW}px`;
+                scene.style.height = `${cachedMetrics.worldH}px`;
             }
+            const wCss = canvas.clientWidth || cachedMetrics.worldW;
+            const hCss = canvas.clientHeight || cachedMetrics.worldH;
+            if (wCss && hCss) {
+                const dpr = getEffectiveCanvasDpr(wCss, hCss);
+                const w = Math.round(wCss * dpr);
+                const h = Math.round(hCss * dpr);
+                cachedCanvasCssW = wCss;
+                cachedCanvasCssH = hCss;
+                cachedCanvasDpr = dpr;
+                if (canvas.width !== w || canvas.height !== h) {
+                    canvas.width = w;
+                    canvas.height = h;
+                }
+            }
+        };
+
+        const getWorldMetrics = () => cachedMetrics;
+        const getZoomLevels = () => cachedZoomLevels;
+
+        const drawVehicle3D = (targetCtx, state) =>
+            roleRef.current === "service-partner"
+                ? drawBike3D(targetCtx, { plateNumber: "MH 12 AZ 2048", ...state })
+                : drawCar3D(targetCtx, state);
+
+        const renderCanvas = () => {
+            const wCss = cachedCanvasCssW;
+            const hCss = cachedCanvasCssH;
+            if (!wCss || !hCss) return;
+            const dpr = cachedCanvasDpr;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, wCss, hCss);
 
@@ -774,6 +795,23 @@ export function useGateDrive({
         loadCar3D("/models/mercedes-benz_sls_amg_coupe_black_series.glb")
             .then(() => {
                 if (disposed) return;
+                // Pre-warm all car shader/material states (blinkers, brake, headlights, door clipping)
+                // during the intro while off-screen so the first scroll never stutters
+                ctx.setTransform(cachedCanvasDpr, 0, 0, cachedCanvasDpr, 0, 0);
+                drawCar3D(ctx, {
+                    x: -2000,
+                    y: -2000,
+                    yaw: 0,
+                    scale: 0.9,
+                    wheelSpin: 0,
+                    brake: 1,
+                    indicator: 1,
+                    steer: 0.1,
+                    roll: 0.01,
+                    headlights: 1,
+                    driver: true,
+                    doorOpen: 0.05,
+                });
                 renderCanvas();
                 if (previewAnim.t > 0) renderPreviewCanvas();
                 if (mobileAnim.t >= 0.13) renderMobileCanvas();
@@ -883,7 +921,7 @@ export function useGateDrive({
             const reportProgress = (s, tlProgress) => {
                 const total = getTotalStages(roleRef.current);
                 const raw = s <= 0 ? 0 : Math.min(1, Math.max(0, (s - 1 + tlProgress) / total));
-                if (Math.abs(raw - lastReportedProgress) > 0.008 || raw === 0 || raw === 1) {
+                if (Math.abs(raw - lastReportedProgress) > 0.03 || raw === 0 || raw === 1) {
                     lastReportedProgress = raw;
                     setScrollProgress(raw);
                 }
@@ -1029,6 +1067,7 @@ export function useGateDrive({
                     carReachedGate = true;
                     setAtGate(true);
                     reportProgress(1, 1);
+                    onFirstDriveCompleteRef.current?.();
                 },
                 onReverseComplete: () => {
                     reportProgress(0, 0);

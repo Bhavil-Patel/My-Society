@@ -14,6 +14,7 @@ const PITCH = 0.24;
 const COS_P = Math.cos(PITCH);
 const UNIT = 117; // FBX units per 1.0 of the old ux/uy space
 const PHONE_HOLD = { ux: 0.14, uy: 0.68 }; // chest-level viewing position
+const MAX_LOOK_DOWN = 0.1; // radians below level; higher = head bows more
 const VIEW = { left: -130, right: 130, top: 215, bottom: -45 };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -107,6 +108,13 @@ function buildRig(model) {
     model.traverse((o) => o.isBone && list.push([o, o.position.clone(), o.quaternion.clone()]));
     return list;
   };
+
+  // which way the face points, in head-bone space (read before the sitting pose)
+  model.updateMatrixWorld(true);
+  const headForward = new THREE.Vector3(0, 0, 1).applyQuaternion(
+    bone("Head").getWorldQuaternion(new THREE.Quaternion()).invert()
+  );
+
   const mixer = new THREE.AnimationMixer(model);
   mixer.clipAction(model.animations.find((a) => a.duration > 0)).play();
   mixer.setTime(0);
@@ -133,7 +141,10 @@ function buildRig(model) {
   scene.add(phone);
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  return { model, holder, scene, camera, renderer, body, eyes, parts, bone, seatedPose, grip, phone, colorKey: "" };
+  return {
+    model, holder, scene, camera, renderer, body, eyes, parts, bone, seatedPose, grip, phone,
+    colorKey: "", headForward, look: 0, lastTime: 0,
+  };
 }
 
 function paint(colors) {
@@ -260,6 +271,40 @@ function reachPhone(phoneAction, phoneTarget, dir) {
   return hand;
 }
 
+/** Turn `bone` so the face swings toward `target`. */
+function faceToward(bone, target, weight) {
+  rig.holder.updateMatrixWorld(true);
+  const head = rig.bone("Head");
+  const fwd = rig.headForward.clone().applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion()));
+  const eyes = head.getWorldPosition(new THREE.Vector3());
+  eyes.y += 15; // head bone sits below eye level
+  const to = target.clone().sub(eyes).normalize();
+  const Y = new THREE.Vector3(0, 1, 0);
+
+  let yaw = Math.atan2(to.x, to.z) - Math.atan2(fwd.x, fwd.z);
+  yaw = clamp(Math.atan2(Math.sin(yaw), Math.cos(yaw)), -0.7, 0.7) * weight;
+  // limit the final face angle, so the cap brim never hides his face
+  const wanted = clamp(Math.asin(to.y), -MAX_LOOK_DOWN, 0.3);
+  const pitch = clamp(wanted - Math.asin(clamp(fwd.y, -1, 1)), -0.8, 0.8) * weight;
+
+  const right = fwd.clone().applyAxisAngle(Y, yaw).cross(Y).normalize();
+  turn(bone, Y, yaw);
+  turn(bone, right, pitch);
+}
+
+/** World position of the phone: in his hand, or resting on the sofa. */
+function phonePoint(phoneTarget, dir) {
+  if (rig.phone.visible) return rig.phone.position.clone();
+  rig.holder.updateMatrixWorld(true);
+  const z = rig.bone("LeftArm").getWorldPosition(new THREE.Vector3())
+    .applyMatrix4(rig.camera.matrixWorldInverse).z;
+  return new THREE.Vector3(
+    (phoneTarget?.ux ?? 0.45) * dir * UNIT,
+    (phoneTarget?.uy ?? 0.48) * COS_P * UNIT,
+    z + 18
+  ).applyMatrix4(rig.camera.matrixWorld);
+}
+
 function applyPose({ yaw, headTurn, phoneAction, phoneTarget, time }) {
   rig.phone.visible = false;
   for (const [b, p, q] of rig.seatedPose) {
@@ -273,11 +318,23 @@ function applyPose({ yaw, headTurn, phoneAction, phoneTarget, time }) {
   const X = new THREE.Vector3(1, 0, 0).applyQuaternion(rig.holder.quaternion);
   const Y = new THREE.Vector3(0, 1, 0);
 
+  // ease into looking at the phone when it rings or is being used
+  const dt = clamp(time - rig.lastTime, 0, 0.1);
+  rig.lastTime = time;
+  const goal = phoneAction > 0.01 || headTurn > 0 ? 1 : 0;
+  rig.look += (goal - rig.look) * (1 - Math.exp(-dt * 8));
+
   // idle motion
   turn(rig.bone("Spine1"), X, Math.sin(time * 2.0) * 0.015);
-  turn(rig.bone("Head"), Y, clamp(headTurn, -1, 1) * 0.55 * dir + Math.sin(time * 0.55) * 0.05);
+  turn(rig.bone("Head"), Y,
+    (clamp(headTurn, -1, 1) * 0.55 * dir + Math.sin(time * 0.55) * 0.05) * (1 - rig.look));
   turn(rig.bone("LeftFoot"), X, Math.sin(time * 1.4) * 0.08);
   const activeHand = phoneAction > 0.01 ? reachPhone(phoneAction, phoneTarget, dir) : null;
+
+  // after the arm has moved, aim neck then head at the phone
+  const point = phonePoint(phoneTarget, dir);
+  faceToward(rig.bone("Neck"), point, rig.look * 0.35);
+  faceToward(rig.bone("Head"), point, rig.look);
 
   // blink: jump to the closed-eye cell of the face atlas
   const closed = time % 4.4 < 0.13 || time % 7.6 < 0.12;

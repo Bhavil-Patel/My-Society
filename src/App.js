@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import './App.css';
 import Navbar from './Component/Common/Navbar';
@@ -13,6 +13,9 @@ import Customization from './Component/Customization';
 import { setStepScrollLockBypass } from './Component/Community/useStepScrollLock';
 import { loadCar3D } from './Component/3DModels/Car3D';
 import { preloadResidentMan3D } from './Component/3DModels/ResidentMan3D';
+
+const MemoCommunity = memo(Community);
+const MemoCustomization = memo(Customization);
 
 const PRELOAD_SPRITES = [
   '/models/rider-bike.webp',
@@ -32,6 +35,7 @@ function App() {
   const [heroProgress, setHeroProgress] = useState(0);
   const [sectionsLoaded, setSectionsLoaded] = useState(false);
   const [introDone, setIntroDone] = useState(false);
+  const [firstDriveDone, setFirstDriveDone] = useState(false);
   const [navUnlockTrigger, setNavUnlockTrigger] = useState(0);
   const [customizationJumpTrigger, setCustomizationJumpTrigger] = useState(0);
   const [smartGateResetTrigger, setSmartGateResetTrigger] = useState(0);
@@ -145,9 +149,10 @@ function App() {
     };
   }, []);
 
-  // Parse the already-cached 6.8 MB resident FBX during idle time after the intro finishes
+  // Parse the already-cached 6.8 MB resident FBX only AFTER the first car drive finishes
+  // so synchronous FBX parsing never stalls the car running animation on first scroll
   useEffect(() => {
-    if (!introDone) return;
+    if (!firstDriveDone) return;
     let cancelled = false;
     const kickOff = () => {
       if (!cancelled) {
@@ -166,7 +171,11 @@ function App() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [introDone]);
+  }, [firstDriveDone]);
+
+  const handleFirstDriveComplete = useCallback(() => {
+    setFirstDriveDone(true);
+  }, []);
 
   const clearPendingJump = () => {
     jumpTokenRef.current += 1;
@@ -362,17 +371,18 @@ function App() {
           <Hero
             onScrollStateChange={setHeroScrolled}
             onHeroProgressChange={setHeroProgress}
+            onFirstDriveComplete={handleFirstDriveComplete}
             introDone={introDone}
             navUnlockTrigger={navUnlockTrigger}
             customizationJumpTrigger={customizationJumpTrigger}
             restartTrigger={restartTrigger}
           />
-          <Community
+          <MemoCommunity
             navUnlockTrigger={navUnlockTrigger}
             customizationJumpTrigger={customizationJumpTrigger}
             smartGateResetTrigger={smartGateResetTrigger}
           />
-          <Customization />
+          <MemoCustomization />
         </main>
         <AutoScrollFloat
           introDone={introDone}
